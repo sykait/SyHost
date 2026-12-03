@@ -97,6 +97,18 @@ sealed partial class App
                 }
             }
         }
+        else if (Ps.In(cmd, "op", "unop", "deop"))
+        {
+            // op isim: yönetici yap; unop (deop) isim: yöneticiliği geri al. Sunucunun kendi yanıtı konsola düşer.
+            string who = arg.Trim();
+            if (who.Length == 0) AddLog("warn", Lang.L("Kullanım: {0} <oyuncu adı>", cmd));
+            else if (S != null && S.Running)
+            {
+                string mc = (cmd == "op" ? "op " : "deop ") + who;
+                AddLog("cmd", mc); ReplyUntil = Now().AddSeconds(2); S.Send(mc);
+            }
+            else AddLog("warn", Lang.L("Sunucu kapalı."));
+        }
         else if (Ps.In(cmd, "menu", "kapat", "close")) { BeginShutdown("home"); }
         else if (Ps.In(cmd, "cikis", "exit", "quit")) { BeginShutdown("quit"); }
         else
@@ -200,13 +212,20 @@ sealed partial class App
         if (k.Key == ConsoleKey.F10 || (ctrl && k.Key == ConsoleKey.Q)) { if (Allow("kapat")) Mode = "kapat"; return; }
         if (Mode == "paket")
         {
+            // Özel paket kartında: ↑ ↓ satır seçer, + - değiştirir (klavye düzeni ne olursa olsun karaktere de bakılır)
+            bool custom = PackSel == 3;
+            if (k.KeyChar == '+' || k.Key == ConsoleKey.Add || k.Key == ConsoleKey.OemPlus) { if (custom) ChangeCustomPack(1); return; }
+            if (k.KeyChar == '-' || k.Key == ConsoleKey.Subtract || k.Key == ConsoleKey.OemMinus) { if (custom) ChangeCustomPack(-1); return; }
             switch (k.Key)
             {
-                case ConsoleKey.LeftArrow: PackSel = (PackSel + 2) % 3; return;
-                case ConsoleKey.RightArrow: PackSel = (PackSel + 1) % 3; return;
+                case ConsoleKey.LeftArrow: PackSel = (PackSel + 3) % 4; return;
+                case ConsoleKey.RightArrow: PackSel = (PackSel + 1) % 4; return;
+                case ConsoleKey.UpArrow: if (custom) PackField = (PackField + 2) % 3; return;
+                case ConsoleKey.DownArrow: if (custom) PackField = (PackField + 1) % 3; return;
                 case ConsoleKey.D1: PackSel = 0; return;
                 case ConsoleKey.D2: PackSel = 1; return;
                 case ConsoleKey.D3: PackSel = 2; return;
+                case ConsoleKey.D4: PackSel = 3; return;
                 case ConsoleKey.Enter: SetPack(CmdPackAt(PackSel)); Mode = "log"; return;
                 case ConsoleKey.Escape: Mode = "log"; return;
                 case ConsoleKey.F3: Mode = "log"; return;
@@ -217,7 +236,7 @@ sealed partial class App
         {
             case ConsoleKey.F1: Mode = Mode == "help" ? "log" : "help"; return;
             case ConsoleKey.F2: if (Allow("F2")) HidePanel(); return;
-            case ConsoleKey.F3: Mode = "paket"; PackSel = Array.IndexOf(PackKeys, ActivePack); return;
+            case ConsoleKey.F3: Mode = "paket"; PackSel = Array.IndexOf(PackKeys, ActivePack); PackField = 0; return;
             case ConsoleKey.F4: ToggleUiMode(); return;
             case ConsoleKey.F5: if (Allow("F5", 400)) RunCommand(Detail ? "simple" : "detail"); return;
             case ConsoleKey.F6: if (Allow("F6")) RunCommand("pin"); return;

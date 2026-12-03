@@ -166,6 +166,14 @@ Tx 'Java {0} otomatik olarak SyHost klasörüne indirilecek.' 'Java {0} will be 
 Tx 'playit açılamadı: Windows ya da bir virüs tarayıcısı engelledi ({0}). Yeniden denemek için: F9 > Arkadaş bağlantısı (playit) > Devam.' 'playit could not start: Windows or an antivirus program blocked it ({0}). To try again: F9 > Friend connection (playit) > Continue.' 'playit を起動できませんでした: Windows またはウイルス対策ソフトがブロックしました（{0}）。再試行するには: F9 > フレンド接続（playit） > 続ける。'
 Tx 'Başka bir Minecraft sunucusu çalışıyor (PID {0}); onu SyHost başlatmadı. Önce onu kapat.' 'Another Minecraft server is running (PID {0}); SyHost did not start it. Close it first.' '別の Minecraft サーバーが実行中です (PID {0})。SyHost が起動したものではありません。先に閉じてください。'
 Tx 'PID {0}: bu sunucuyu SyHost başlatmadı, ona dokunulmadı. Kendi penceresinden ya da Görev Yöneticisi''nden kapatabilirsin.' 'PID {0}: SyHost did not start this server, so it was left alone. Close it from its own window or from Task Manager.' 'PID {0}: このサーバーは SyHost が起動したものではないため、そのままにしました。そのサーバーのウィンドウかタスクマネージャーから閉じてください。'
+Tx 'ÖZEL' 'CUSTOM' 'カスタム'
+Tx 'Kendi ayarın: ↑ ↓ ile satırı seç, + - ile değiştir.' 'Your own settings: pick a line with ↑ ↓, change it with + -.' '自分で設定: ↑ ↓ で行を選び、+ - で変更します。'
+Tx 'ayar' 'setting' '項目'
+Tx 'RAM {0}-{1} GB arasında olmalı.' 'RAM must be between {0} and {1} GB.' 'RAM は {0}～{1} GB の範囲で指定してください。'
+Tx 'Çekirdek {0}-{1} arasında olmalı.' 'Cores must be between {0} and {1}.' 'コア数は {0}～{1} の範囲で指定してください。'
+Tx 'ÖZEL: RAM, çekirdek ve önceliği kendin ayarla (F3 → 4 → ↑ ↓ ve + -, ya da {0}).' 'CUSTOM: set RAM, cores and priority yourself (F3 → 4 → ↑ ↓ and + -, or {0}).' 'カスタム: RAM・コア数・優先度を自分で設定（F3 → 4 → ↑ ↓ と + -、または {0}）。'
+Tx '{0} isim yönetici yapar, {1} isim yöneticiliği geri alır.' '{0} name makes a player an admin, {1} name takes it back.' '{0} 名前 で管理者にし、{1} 名前 で管理者を外します。'
+Tx 'Kullanım: {0} <oyuncu adı>' 'Usage: {0} <player name>' '使い方: {0} <プレイヤー名>'
 Tx 'SyHost klasörünün içi boşaltılıyor...' 'Emptying the SyHost folder...' 'SyHost フォルダーの中身を削除しています...'
 
 # ---------- src\SyHost\Setup\Lang.Portable.cs ----------

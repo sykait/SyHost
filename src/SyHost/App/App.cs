@@ -64,6 +64,7 @@ sealed partial class App
         Cfg.sunucuKokKlasoru = ResolveRootDir(Cfg.sunucuKokKlasoru);
         // Dil: en (varsayılan), tr, ja
         Lang.Code = Lang.Has(Cfg.dil ?? "") ? Cfg.dil : "en";
+        bool hadCustom = Cfg.paketler != null && Cfg.paketler.Keys.Any(k => string.Equals(k, "ozel", StringComparison.OrdinalIgnoreCase));
         if (Cfg.paketler == null || !Cfg.paketler.ContainsKey("dusuk") || !Cfg.paketler.ContainsKey("normal") || !Cfg.paketler.ContainsKey("yuksek"))
         {
             var def = Json.ParseSettings(Encoding.UTF8.GetString(Asset("default-settings.json")));
@@ -84,7 +85,7 @@ sealed partial class App
                 ["normal"] = new[] { Clamp(totGb * 0.33, 4, 12), 4, Math.Max(2, Ps.Int(thr / 2.0)) },
                 ["yuksek"] = new[] { Clamp(totGb * 0.5, 5, 20), 6, thr },
             };
-            foreach (string pk in PackKeys)
+            foreach (string pk in plan.Keys)   // hazır üç paket; ÖZEL aşağıda NORMAL'den başlar
             {
                 int mx = plan[pk][0];
                 Cfg.paketler[pk].ramMax = mx;
@@ -93,6 +94,12 @@ sealed partial class App
             }
             Cfg.paketlerAyarlandi = true;
             if (!SetupMode) SaveConfig();
+        }
+        // Özel paket yoksa (eski ayar dosyası) NORMAL'in o anki değerleriyle başlar (Terminal: SyHost.ps1 Load-Config)
+        if (!hadCustom)
+        {
+            Pack np = Cfg.paketler["normal"];
+            Cfg.paketler["ozel"] = new Pack { ad = "ÖZEL", ramMin = np.ramMin, ramMax = np.ramMax, cekirdek = np.cekirdek, oncelik = np.oncelik, aciklama = PackDescKey["ozel"] };
         }
         Packs = Cfg.paketler;
         MaxPlayers = Cfg.maksOyuncu != 0 ? Cfg.maksOyuncu : 5;
@@ -185,7 +192,7 @@ sealed partial class App
     public void InitTables()
     {
         FriendAddr = HasFriendAddr ? Cfg.arkadasAdresi : Lang.L("henüz yok");
-        PackColor = new(StringComparer.OrdinalIgnoreCase) { ["dusuk"] = Rgb(235, 235, 235), ["normal"] = Rgb(239, 55, 66), ["yuksek"] = Rgb(255, 30, 45) };
+        PackColor = new(StringComparer.OrdinalIgnoreCase) { ["dusuk"] = Rgb(235, 235, 235), ["normal"] = Rgb(239, 55, 66), ["yuksek"] = Rgb(255, 30, 45), ["ozel"] = Rgb(255, 140, 150) };
         PrioTr = new(StringComparer.OrdinalIgnoreCase) { ["Normal"] = Lang.L("Normal"), ["AboveNormal"] = Lang.L("Normal Üstü"), ["High"] = Lang.L("Yüksek"), ["BelowNormal"] = Lang.L("Düşük"), ["Idle"] = Lang.L("En Düşük") };
         Verbs = new[] { Lang.L("Dişliler hizalanıyor"), Lang.L("Çarklar yağlanıyor"), Lang.L("Pirinç parlatılıyor"), Lang.L("Redstone ısıtılıyor"), Lang.L("Chunk'lar örülüyor"),
             Lang.L("Creeper'lar sakinleştiriliyor"), Lang.L("Köylüler pazarlığa hazırlanıyor"), Lang.L("Elmaslar sayılıyor"), Lang.L("Su çarkı çevriliyor"),

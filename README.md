@@ -216,6 +216,7 @@ Type in the server screen and press Enter:
 | --- | --- |
 | `start` · `stop` · `restart` | Start, stop or restart the server |
 | `pack low` · `pack normal` · `pack high` | Change the performance pack (`pack` alone opens the picker) |
+| `pack custom 8 4` | Your own pack: 8 GB RAM, 4 cores (or F3 → 4, pick a line with ↑ ↓ and change it with + -) |
 | `backup` | Back up the world now |
 | `players` | Who is online |
 | `address` · `copy` | Show the addresses / copy the friend address to the clipboard |
@@ -224,6 +225,7 @@ Type in the server screen and press Enter:
 | `mini` · `full` · `pin` · `hide` | Window modes (like F4, F6, F2) |
 | `clear` | Clear the console |
 | `force` | Stop a server that doesn't respond |
+| `op <name>` · `unop <name>` | Make a player an admin (op) or take it back |
 | `menu` · `exit` | Back to the main menu / quit SyHost (the server stops safely) |
 
 Anything else goes straight to Minecraft: `op name`, `kick name`, `say hello`, `time set day`…

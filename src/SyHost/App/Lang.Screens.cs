@@ -213,6 +213,16 @@ static partial class Lang
         Tx("PID {0}: bu sunucuyu SyHost başlatmadı, ona dokunulmadı. Kendi penceresinden ya da Görev Yöneticisi'nden kapatabilirsin.",
            "PID {0}: SyHost did not start this server, so it was left alone. Close it from its own window or from Task Manager.",
            "PID {0}: このサーバーは SyHost が起動したものではないため、そのままにしました。そのサーバーのウィンドウかタスクマネージャーから閉じてください。");
+        // Özel paket (F3, dördüncü kart) ve "paket ozel <RAM> [çekirdek]"
+        Tx("ÖZEL", "CUSTOM", "カスタム");
+        Tx("Kendi ayarın: ↑ ↓ ile satırı seç, + - ile değiştir.", "Your own settings: pick a line with ↑ ↓, change it with + -.", "自分で設定: ↑ ↓ で行を選び、+ - で変更します。");
+        Tx("ayar", "setting", "項目");
+        Tx("RAM {0}-{1} GB arasında olmalı.", "RAM must be between {0} and {1} GB.", "RAM は {0}～{1} GB の範囲で指定してください。");
+        Tx("Çekirdek {0}-{1} arasında olmalı.", "Cores must be between {0} and {1}.", "コア数は {0}～{1} の範囲で指定してください。");
+        Tx("ÖZEL: RAM, çekirdek ve önceliği kendin ayarla (F3 → 4 → ↑ ↓ ve + -, ya da {0}).", "CUSTOM: set RAM, cores and priority yourself (F3 → 4 → ↑ ↓ and + -, or {0}).", "カスタム: RAM・コア数・優先度を自分で設定（F3 → 4 → ↑ ↓ と + -、または {0}）。");
+        // op / unop: oyuncuyu yönetici yapma ve geri alma
+        Tx("{0} isim yönetici yapar, {1} isim yöneticiliği geri alır.", "{0} name makes a player an admin, {1} name takes it back.", "{0} 名前 で管理者にし、{1} 名前 で管理者を外します。");
+        Tx("Kullanım: {0} <oyuncu adı>", "Usage: {0} <player name>", "使い方: {0} <プレイヤー名>");
         // Kaldır > "SyHost klasörünün kendisi": SyHost kapanırken klasörün içi boşaltılırken pencerede kalan satır
         Tx("SyHost klasörünün içi boşaltılıyor...", "Emptying the SyHost folder...", "SyHost フォルダーの中身を削除しています...");
     }

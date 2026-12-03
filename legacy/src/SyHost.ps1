@@ -109,7 +109,11 @@ function Write-TextFile([string]$path, [string]$text) {
 # ---------- Ayarlar ----------
 # C# sürümündeki Settings sınıfıyla aynı varsayılanlar (dosyada olmayan alan bu değeri alır)
 $CfgDefaults = [ordered]@{ dil = 'en'; sunucuKokKlasoru = 'Servers'; arkadasAdresi = ''; sesAdresi = ''; playitKullan = $false; maksOyuncu = 5; cokerseYenidenBaslat = $true; otomatikYedekSaat = 3; saklanacakYedek = 10; yaziTipiBoyutu = 16 }
-$PackKeys = @('dusuk', 'normal', 'yuksek')
+# ozel: kullanıcının kendi ayarladığı paket (RAM, çekirdek, öncelik). (C#: App.State.cs PackKeys)
+$PackKeys = @('dusuk', 'normal', 'yuksek', 'ozel')
+# Özel pakette seçilebilen öncelikler (sırayla) ve paket ekranında düzenlenen satır: 0 RAM, 1 çekirdek, 2 öncelik
+$PrioCycle = @('BelowNormal', 'Normal', 'AboveNormal', 'High')
+$PackField = 0
 function Read-DefaultSettings { Get-Content -LiteralPath $DefaultCfgFile -Raw -Encoding UTF8 | ConvertFrom-Json }
 
 # sunucuKokKlasoru: boşsa SyHost klasöründeki Servers, göreliyse SyHost klasörüne göre
@@ -170,7 +174,8 @@ function Load-Config {
     # Eksik paket varsa varsayılandan tamamla
     $def = $null
     if ($null -eq $cfg.PSObject.Properties['paketler'] -or $null -eq $cfg.paketler) { $def = Read-DefaultSettings; $cfg | Add-Member -NotePropertyName paketler -NotePropertyValue $def.paketler -Force }
-    foreach ($pk in $PackKeys) {
+    $hadCustom = $null -ne $cfg.paketler.PSObject.Properties['ozel']
+    foreach ($pk in 'dusuk', 'normal', 'yuksek') {
         if ($null -eq $cfg.paketler.PSObject.Properties[$pk]) { if (-not $def) { $def = Read-DefaultSettings }; $cfg.paketler | Add-Member -NotePropertyName $pk -NotePropertyValue $def.paketler.$pk }
     }
     $script:Cfg = $cfg
@@ -180,7 +185,7 @@ function Load-Config {
         $thr = [Environment]::ProcessorCount
         function Clamp([double]$v, [int]$lo, [int]$hi) { [int][Math]::Max($lo, [Math]::Min($hi, [Math]::Round($v))) }
         $plan = @{ dusuk = @((Clamp ($totGb * 0.2) 3 8), 2, [Math]::Max(2, [int]($thr / 4))); normal = @((Clamp ($totGb * 0.33) 4 12), 4, [Math]::Max(2, [int]($thr / 2))); yuksek = @((Clamp ($totGb * 0.5) 5 20), 6, $thr) }
-        foreach ($pk in $PackKeys) {
+        foreach ($pk in 'dusuk', 'normal', 'yuksek') {   # hazır üç paket; ÖZEL aşağıda NORMAL'den başlar
             $mx = $plan[$pk][0]
             $cfg.paketler.$pk.ramMax = $mx
             $cfg.paketler.$pk.ramMin = [Math]::Max(2, $mx - $plan[$pk][1])
@@ -188,6 +193,11 @@ function Load-Config {
         }
         $cfg | Add-Member -NotePropertyName paketlerAyarlandi -NotePropertyValue $true -Force
         if (-not $SetupMode) { Save-Config }
+    }
+    # Özel paket yoksa (eski ayar dosyası) NORMAL'in o anki değerleriyle başlar (C#: App.cs LoadConfig)
+    if (-not $hadCustom) {
+        $np = $cfg.paketler.normal
+        $cfg.paketler | Add-Member -NotePropertyName ozel -NotePropertyValue ([pscustomobject][ordered]@{ ad = 'ÖZEL'; ramMin = $np.ramMin; ramMax = $np.ramMax; cekirdek = $np.cekirdek; oncelik = $np.oncelik; aciklama = 'Kendi ayarın: ↑ ↓ ile satırı seç, + - ile değiştir.' }) -Force
     }
     $script:Packs = $cfg.paketler
     $script:MaxPlayers = if ($cfg.maksOyuncu) { [int]$cfg.maksOyuncu } else { 5 }
@@ -215,8 +225,8 @@ if (-not $SetupMode -and -not $TestFrame -and -not (Test-CanWrite $Data)) {
 
 Load-Config
 [void][SyHost.Native]::SetFont('Cascadia Mono', [int16]$(if ($Cfg.yaziTipiBoyutu) { $Cfg.yaziTipiBoyutu } else { 16 }))
-$PackNameKey = @{ dusuk = 'DÜŞÜK'; normal = 'NORMAL'; yuksek = 'YÜKSEK' }
-$PackDescKey = @{ dusuk = 'Ağır bir oyun oynarken. Sistemini en az yoran ayar.'; normal = 'Günlük kullanım. 2-5 kişi için en dengeli ayar.'; yuksek = 'Dev fabrikalar ve hızlı keşif için tam güç.' }
+$PackNameKey = @{ dusuk = 'DÜŞÜK'; normal = 'NORMAL'; yuksek = 'YÜKSEK'; ozel = 'ÖZEL' }
+$PackDescKey = @{ dusuk = 'Ağır bir oyun oynarken. Sistemini en az yoran ayar.'; normal = 'Günlük kullanım. 2-5 kişi için en dengeli ayar.'; yuksek = 'Dev fabrikalar ve hızlı keşif için tam güç.'; ozel = 'Kendi ayarın: ↑ ↓ ile satırı seç, + - ile değiştir.' }
 function PackName([string]$k) { L $PackNameKey[$k] }
 # Öncelik adı: tabloda yoksa boş (C#: SrvPrioText / ViewPrio); eksik "oncelik" çizimi bozmasın
 function PrioText($k) { if ($k -and $PrioTr.ContainsKey([string]$k)) { $PrioTr[[string]$k] } else { $null } }
@@ -269,7 +279,7 @@ $c = @{
     dim = (Rgb 110 110 116); dark = (Rgb 58 58 64); green = (Rgb 120 220 140); yellow = (Rgb 255 135 135)
     red = (Rgb 255 70 80); cyan = (Rgb 255 255 255); blue = (Rgb 220 220 225); orange = (Rgb 220 60 70); violet = (Rgb 255 160 165)
 }
-$PackColor = @{ dusuk = (Rgb 235 235 235); normal = (Rgb 239 55 66); yuksek = (Rgb 255 30 45) }
+$PackColor = @{ dusuk = (Rgb 235 235 235); normal = (Rgb 239 55 66); yuksek = (Rgb 255 30 45); ozel = (Rgb 255 140 150) }
 $PrioTr = @{ Normal = (L 'Normal'); AboveNormal = (L 'Normal Üstü'); High = (L 'Yüksek'); BelowNormal = (L 'Düşük'); Idle = (L 'En Düşük') }
 $LoaderName = @{ neoforge = 'NeoForge'; forge = 'Forge'; fabric = 'Fabric'; quilt = 'Quilt' }
 
@@ -589,10 +599,39 @@ function Apply-PackLive {
     try { $S.P.PriorityClass = [Diagnostics.ProcessPriorityClass]$p.oncelik } catch {}
     try { $S.P.ProcessorAffinity = [IntPtr](Get-Mask $p.cekirdek) } catch {}
 }
+# ---------- Özel paket (C#: App.Server.cs SetCustomPack, ChangeCustomPack) ----------
+# RAM: 2 GB ile (bilgisayarın RAM'i - 2 GB) arası; en az RAM, diğer paketler gibi en çoktan 2 GB az (en az 2)
+function CustomMaxRam { [Math]::Max(2, [int][Math]::Floor($TotalRam / 1GB) - 2) }
+function CustomRamMin([int]$max) { [Math]::Min($max, [Math]::Max(2, $max - 2)) }
+# "paket ozel <RAM> [çekirdek]": sayılar geçerliyse yazar ve kaydeder
+function Set-CustomPack([string[]]$parts) {
+    $p = $Packs.ozel; $maxRam = CustomMaxRam
+    $ram = 0
+    if (-not [int]::TryParse($parts[1], [Globalization.NumberStyles]::None, [Globalization.CultureInfo]::InvariantCulture, [ref]$ram) -or $ram -lt 2 -or $ram -gt $maxRam) { Add-Log warn (L 'RAM {0}-{1} GB arasında olmalı.' 2 $maxRam); return $false }
+    $cores = [Math]::Min([int]$p.cekirdek, $Threads)
+    if ($parts.Count -gt 2 -and (-not [int]::TryParse($parts[2], [Globalization.NumberStyles]::None, [Globalization.CultureInfo]::InvariantCulture, [ref]$cores) -or $cores -lt 1 -or $cores -gt $Threads)) { Add-Log warn (L 'Çekirdek {0}-{1} arasında olmalı.' 1 $Threads); return $false }
+    $p.ramMax = $ram; $p.ramMin = CustomRamMin $ram; $p.cekirdek = $cores
+    Save-Config
+    $true
+}
+# Paket ekranında + / -: seçili satırı (RAM, çekirdek, öncelik) bir adım değiştirir. Enter ile uygulanır.
+function Change-CustomPack([int]$d) {
+    $p = $Packs.ozel
+    if ($PackField -eq 0) { $p.ramMax = [Math]::Max(2, [Math]::Min((CustomMaxRam), [int]$p.ramMax + $d)); $p.ramMin = CustomRamMin $p.ramMax }
+    elseif ($PackField -eq 1) { $p.cekirdek = [Math]::Max(1, [Math]::Min($Threads, [Math]::Min([int]$p.cekirdek, $Threads) + $d)) }
+    else {
+        $i = [Array]::IndexOf($PrioCycle, [string]$p.oncelik); if ($i -lt 0) { $i = 1 }
+        $p.oncelik = $PrioCycle[[Math]::Max(0, [Math]::Min($PrioCycle.Count - 1, $i + $d))]
+    }
+    Save-Config
+}
 function Set-Pack([string]$name) {
-    $n = Norm $name
-    $key = switch -Regex ($n) { '^(dusuk|low|eco|1|低)$' { 'dusuk' } '^(normal|orta|2|標準)$' { 'normal' } '^(yuksek|high|max|3|高)$' { 'yuksek' } default { $null } }
-    if (-not $key) { Add-Log warn (L "Böyle bir paket yok: '{0}'. Seçenekler: dusuk, normal, yuksek" $name); return }
+    # "ozel 8 4": özel paket, 8 GB RAM, 4 çekirdek (sayılar isteğe bağlı; yalnızca özel pakette)
+    $parts = @(([string]$name).Trim() -split '\s+')
+    $n = Norm $parts[0]
+    $key = switch -Regex ($n) { '^(dusuk|low|eco|1|低)$' { 'dusuk' } '^(normal|orta|2|標準)$' { 'normal' } '^(yuksek|high|max|3|高)$' { 'yuksek' } '^(ozel|custom|4|カスタム)$' { 'ozel' } default { $null } }
+    if (-not $key -or ($parts.Count -gt 1 -and $key -ne 'ozel') -or $parts.Count -gt 3) { Add-Log warn (L "Böyle bir paket yok: '{0}'. Seçenekler: dusuk, normal, yuksek, ozel" $name); return }
+    if ($parts.Count -gt 1 -and -not (Set-CustomPack $parts)) { return }
     $script:ActivePack = $key
     $script:PackSel = [Array]::IndexOf($PackKeys, $key)
     if ($Cur) { $Cur.paket = $key; Save-Servers }
@@ -968,12 +1007,12 @@ function Check-Install {
 }
 
 # ---------- Komutlar (sunucu ekranı) ----------
-$BuiltinsTr = @('yardim', 'baslat', 'durdur', 'yeniden', 'paket', 'yedek', 'oyuncular', 'adres', 'kopyala', 'gizle', 'kucuk', 'buyuk', 'ustte', 'detay', 'sade', 'temizle', 'klasor', 'zorla', 'menu', 'cikis')
-$BuiltinsEn = @('help', 'start', 'stop', 'restart', 'pack', 'backup', 'players', 'address', 'copy', 'hide', 'mini', 'full', 'pin', 'detail', 'simple', 'clear', 'folder', 'force', 'menu', 'exit')
+$BuiltinsTr = @('yardim', 'baslat', 'durdur', 'yeniden', 'paket', 'yedek', 'oyuncular', 'adres', 'kopyala', 'gizle', 'kucuk', 'buyuk', 'ustte', 'detay', 'sade', 'temizle', 'klasor', 'zorla', 'menu', 'cikis', 'op', 'unop')
+$BuiltinsEn = @('help', 'start', 'stop', 'restart', 'pack', 'backup', 'players', 'address', 'copy', 'hide', 'mini', 'full', 'pin', 'detail', 'simple', 'clear', 'folder', 'force', 'menu', 'exit', 'op', 'unop')
 $Builtins = if ($LangCode -eq 'tr') { $BuiltinsTr } else { $BuiltinsEn }
 # Ekranda gösterilen komut adı (Türkçe dışındaki dillerde İngilizce komutlar)
 function Cmd([string]$tr) { if ($LangCode -eq 'tr') { return $tr }; $i = [Array]::IndexOf($BuiltinsTr, $tr); if ($i -ge 0) { $BuiltinsEn[$i] } else { $tr } }
-$PlayerCmds = @('op', 'deop', 'kick', 'ban', 'pardon', 'tp', 'msg', 'tell', 'gamemode', 'give', 'kill', 'whitelist')
+$PlayerCmds = @('op', 'unop', 'deop', 'kick', 'ban', 'pardon', 'tp', 'msg', 'tell', 'gamemode', 'give', 'kill', 'whitelist')
 
 function Run-Command([string]$line) {
     $line = $line.Trim()
@@ -1020,6 +1059,17 @@ function Run-Command([string]$line) {
                     if ($null -eq $err) { Add-Log warn (L 'Eski sunucu süreci kapatıldı (PID {0}).' $o.ProcessId) } else { Add-Log error $err }
                 }
             }
+            break
+        }
+        { $_ -in 'op', 'unop', 'deop' } {
+            # op isim: yönetici yap; unop (deop) isim: yöneticiliği geri al. Sunucunun kendi yanıtı konsola düşer. (C#: App.Commands.cs)
+            $who = $arg.Trim()
+            if (-not $who) { Add-Log warn (L 'Kullanım: {0} <oyuncu adı>' $cmd) }
+            elseif ($S -and $S.Running) {
+                $mc = $(if ($cmd -eq 'op') { 'op ' } else { 'deop ' }) + $who
+                Add-Log cmd $mc; $script:ReplyUntil = (Get-Date).AddSeconds(2); $S.Send($mc)
+            }
+            else { Add-Log warn (L 'Sunucu kapalı.') }
             break
         }
         { $_ -in 'menu', 'kapat', 'close' } { Begin-Shutdown 'home'; break }
@@ -1073,10 +1123,15 @@ function Handle-Key([ConsoleKeyInfo]$k) {
     }
     if ($k.Key -eq 'F10' -or ($ctrl -and $k.Key -eq 'Q')) { if (Allow 'kapat') { $script:Mode = 'kapat' }; return }
     if ($Mode -eq 'paket') {
+        # Özel paket kartında: ↑ ↓ satır seçer, + - değiştirir (klavye düzeni ne olursa olsun karaktere de bakılır)
+        if ($k.KeyChar -eq [char]'+' -or $k.Key -in 'Add', 'OemPlus') { if ($PackSel -eq 3) { Change-CustomPack 1 }; return }
+        if ($k.KeyChar -eq [char]'-' -or $k.Key -in 'Subtract', 'OemMinus') { if ($PackSel -eq 3) { Change-CustomPack (-1) }; return }
         switch ($k.Key) {
-            'LeftArrow' { $script:PackSel = ($PackSel + 2) % 3; return }
-            'RightArrow' { $script:PackSel = ($PackSel + 1) % 3; return }
-            'D1' { $script:PackSel = 0; return } 'D2' { $script:PackSel = 1; return } 'D3' { $script:PackSel = 2; return }
+            'LeftArrow' { $script:PackSel = ($PackSel + 3) % 4; return }
+            'RightArrow' { $script:PackSel = ($PackSel + 1) % 4; return }
+            'UpArrow' { if ($PackSel -eq 3) { $script:PackField = ($PackField + 2) % 3 }; return }
+            'DownArrow' { if ($PackSel -eq 3) { $script:PackField = ($PackField + 1) % 3 }; return }
+            'D1' { $script:PackSel = 0; return } 'D2' { $script:PackSel = 1; return } 'D3' { $script:PackSel = 2; return } 'D4' { $script:PackSel = 3; return }
             'Enter' { Set-Pack $PackKeys[$PackSel]; $script:Mode = 'log'; return }
             'Escape' { $script:Mode = 'log'; return }
             'F3' { $script:Mode = 'log'; return }
@@ -1086,7 +1141,7 @@ function Handle-Key([ConsoleKeyInfo]$k) {
     switch ($k.Key) {
         'F1' { $script:Mode = if ($Mode -eq 'help') { 'log' } else { 'help' }; return }
         'F2' { if (Allow 'F2') { Hide-Panel }; return }
-        'F3' { $script:Mode = 'paket'; $script:PackSel = [Array]::IndexOf($PackKeys, $ActivePack); return }
+        'F3' { $script:Mode = 'paket'; $script:PackSel = [Array]::IndexOf($PackKeys, $ActivePack); $script:PackField = 0; return }
         'F4' { Toggle-UiMode; return }
         'F5' { if (Allow 'F5' 400) { Run-Command $(if ($Detail) { 'simple' } else { 'detail' }) }; return }
         'F6' { if (Allow 'F6') { Run-Command 'pin' }; return }
@@ -1717,9 +1772,11 @@ function Render-Help([int]$W, [int]$H) {
         ($d + '   ' + (L 'F4 ya da Ctrl+Alt+K köşedeki küçük moda geçirir. F6 küçük modu üstte tutar.') + $R),
         ($hd + (L '5) Performans paketi') + $R),
         ($d + '   ' + (L 'F3 bas → ← → ile seç → Enter. Oyun oynarken DÜŞÜK, normalde NORMAL.') + $R),
+        ($d + '   ' + (L 'ÖZEL: RAM, çekirdek ve önceliği kendin ayarla (F3 → 4 → ↑ ↓ ve + -, ya da {0}).' ($k + (Cmd 'paket') + ' ozel 8 4' + $R + $d)) + $R),
         ($hd + (L '6) Diğer') + $R),
         ($d + '   ' + (L '{0} dünyayı yedekler (zaten 3 saatte bir kendiliğinden)   F5 tüm teknik kayıtları gösterir' ($k + (Cmd 'yedek') + $R + $d)) + $R),
-        ($d + '   ' + (L 'Oyun komutlarını direkt yaz: op isim (yönetici yap)  kick isim  say mesaj  time set day') + $R),
+        ($d + '   ' + (L '{0} isim yönetici yapar, {1} isim yöneticiliği geri alır.' ($k + 'op' + $R + $d) ($k + 'unop' + $R + $d)) + $R),
+        ($d + '   ' + (L 'Oyun komutlarını direkt yaz: kick isim  say mesaj  time set day') + $R),
         '',
         ($c.dim + '  ' + (L 'Tüm komutlar: {0}' ($Builtins -join ' ')) + $R)
     )
@@ -1731,18 +1788,22 @@ function Render-Help([int]$W, [int]$H) {
 
 function Render-Packs([int]$W, [int]$H) {
     $rows = New-Object System.Collections.Generic.List[string]
-    $cw = [int][Math]::Floor(($W - 6) / 3); $inner = $cw - 4
+    $cw = [int][Math]::Floor(($W - 7) / 4); $inner = $cw - 4
     $cards = @()
-    for ($i = 0; $i -lt 3; $i++) {
+    for ($i = 0; $i -lt 4; $i++) {
         $key = $PackKeys[$i]; $p = $Packs.$key; $sel = ($i -eq $PackSel); $act = ($key -eq $ActivePack)
+        # Özel paket seçiliyken düzenlenen satırın değeri ‹ › içinde (C#: RenderPacks Val)
+        $edit = $sel -and $i -eq 3
+        $vals = @("$($p.ramMin)-$($p.ramMax) GB", "$([Math]::Min($p.cekirdek,$Threads)) / $Threads", (PrioText $p.oncelik))
+        for ($f = 0; $f -lt 3; $f++) { $vals[$f] = if ($edit -and $PackField -eq $f) { $c.brass + $Bo + '‹ ' + $vals[$f] + ' ›' + $R } else { $c.text + $vals[$f] + $R } }
         if ($sel) { $bc = $c.brass; $tl = '╔'; $tr = '╗'; $bl = '╚'; $br = '╝'; $hz = '═'; $vt = '║' } else { $bc = $c.dark; $tl = '╭'; $tr = '╮'; $bl = '╰'; $br = '╯'; $hz = '─'; $vt = '│' }
         $body = New-Object System.Collections.Generic.List[string]
         $body.Add('')
         $body.Add($Bo + $PackColor[$key] + "$($i + 1)  " + (PackName $key) + $R)
         $body.Add($c.dark + ('─' * [Math]::Max(0, [Math]::Min(18, $inner))) + $R)
-        $body.Add($c.soft + (L 'RAM       ') + $R + $c.text + "$($p.ramMin)-$($p.ramMax) GB" + $R)
-        $body.Add($c.soft + (L 'Çekirdek  ') + $R + $c.text + "$([Math]::Min($p.cekirdek,$Threads)) / $Threads" + $R)
-        $body.Add($c.soft + (L 'Öncelik   ') + $R + $c.text + (PrioText $p.oncelik) + $R)
+        $body.Add($c.soft + (L 'RAM       ') + $R + $vals[0])
+        $body.Add($c.soft + (L 'Çekirdek  ') + $R + $vals[1])
+        $body.Add($c.soft + (L 'Öncelik   ') + $R + $vals[2])
         $body.Add('')
         foreach ($l in (WordWrap (PackDesc $key) $inner)) { $body.Add($c.dim + $l + $R) }
         while ($body.Count -lt 11) { $body.Add('') }
@@ -1755,9 +1816,9 @@ function Render-Packs([int]$W, [int]$H) {
     $rows.Add('')
     $rows.Add('  ' + $Bo + $c.brass + (L 'KAYNAK PAKETİ SEÇ') + $R + $c.dim + (L '   Çekirdek ve öncelik anında değişir, RAM yeniden başlatınca.') + $R)
     $rows.Add('')
-    for ($ri = 0; $ri -lt $cards[0].Count; $ri++) { $rows.Add('  ' + $cards[0][$ri] + ' ' + $cards[1][$ri] + ' ' + $cards[2][$ri]) }
+    for ($ri = 0; $ri -lt $cards[0].Count; $ri++) { $rows.Add('  ' + $cards[0][$ri] + ' ' + $cards[1][$ri] + ' ' + $cards[2][$ri] + ' ' + $cards[3][$ri]) }
     $rows.Add('')
-    $rows.Add('  ' + (Key '← →' (L 'seç')) + (Key '1 2 3' (L 'hızlı seçim')) + (Key 'Enter' (L 'uygula')) + (Key 'Esc' (L 'vazgeç')))
+    $rows.Add('  ' + (Key '← →' (L 'seç')) + (Key '1 2 3 4' (L 'hızlı seçim')) + $(if ($PackSel -eq 3) { (Key '↑ ↓' (L 'ayar')) + (Key '+ -' (L 'değiştir')) } else { '' }) + (Key 'Enter' (L 'uygula')) + (Key 'Esc' (L 'vazgeç')))
     while ($rows.Count -gt $H -and $rows.Count -gt 0) { $rows.RemoveAt($rows.Count - 1) }
     while ($rows.Count -lt $H) { $rows.Add('') }
     , $rows

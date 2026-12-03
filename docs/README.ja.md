@@ -231,6 +231,7 @@ C:\Users\<ユーザー名>\SyHost\
 | --- | --- |
 | `start` · `stop` · `restart` | サーバーの起動・停止・再起動 |
 | `pack low` · `pack normal` · `pack high` | パフォーマンスパックを変更（`pack` だけで選択画面） |
+| `pack custom 8 4` | 自分のパック: RAM 8 GB、4 コア（または F3 → 4、↑ ↓ で行を選び + - で変更） |
 | `backup` | 今すぐワールドをバックアップ |
 | `players` | オンラインのプレイヤー |
 | `address` · `copy` | アドレスを表示 / 友達用アドレスをクリップボードにコピー |
@@ -239,6 +240,7 @@ C:\Users\<ユーザー名>\SyHost\
 | `mini` · `full` · `pin` · `hide` | ウィンドウのモード（F4・F6・F2 と同じ） |
 | `clear` | コンソールをクリア |
 | `force` | 応答しないサーバーを強制停止 |
+| `op <名前>` · `unop <名前>` | プレイヤーを管理者（OP）にする／外す |
 | `menu` · `exit` | メインメニューへ / SyHost を終了（サーバーは安全に停止します） |
 
 それ以外の入力はそのまま Minecraft に送られます: `op 名前`、`kick 名前`、`say こんにちは`、`time set day`…

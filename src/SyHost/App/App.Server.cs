@@ -5,6 +5,7 @@
 //  ekranlar arası geçiş (563-602). Satır satır aynı sıra, aynı metinler.
 // =====================================================================
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -18,6 +19,8 @@ sealed partial class App
     static readonly Regex SrvRxPackLow = new(@"^(dusuk|low|eco|1|低)$", RegexOptions.IgnoreCase);
     static readonly Regex SrvRxPackNormal = new(@"^(normal|orta|2|標準)$", RegexOptions.IgnoreCase);
     static readonly Regex SrvRxPackHigh = new(@"^(yuksek|high|max|3|高)$", RegexOptions.IgnoreCase);
+    static readonly Regex SrvRxPackCustom = new(@"^(ozel|custom|4|カスタム)$", RegexOptions.IgnoreCase);
+    static readonly Regex SrvSpaceRx = new(@"\s+");
     static readonly Regex SrvRxVoiceHost = new(@"(?m)^voice_host=(.*)$", RegexOptions.IgnoreCase);
     // [regex]::Replace bir işleç değil, .NET çağrısı: büyük-küçük harf duyarlı
     static readonly Regex SrvRxVoiceHostLine = new(@"(?m)^voice_host=.*$");
@@ -115,9 +118,12 @@ sealed partial class App
 
     private partial void SetPack(string name)
     {
-        string n = Norm(name);
-        string key = SrvRxPackLow.IsMatch(n) ? "dusuk" : SrvRxPackNormal.IsMatch(n) ? "normal" : SrvRxPackHigh.IsMatch(n) ? "yuksek" : null;
-        if (key == null) { AddLog("warn", Lang.L("Böyle bir paket yok: '{0}'. Seçenekler: dusuk, normal, yuksek", name)); return; }
+        // "ozel 8 4": özel paket, 8 GB RAM, 4 çekirdek (sayılar isteğe bağlı; yalnızca özel pakette)
+        string[] parts = SrvSpaceRx.Split((name ?? "").Trim());
+        string n = Norm(parts[0]);
+        string key = SrvRxPackLow.IsMatch(n) ? "dusuk" : SrvRxPackNormal.IsMatch(n) ? "normal" : SrvRxPackHigh.IsMatch(n) ? "yuksek" : SrvRxPackCustom.IsMatch(n) ? "ozel" : null;
+        if (key == null || (parts.Length > 1 && key != "ozel") || parts.Length > 3) { AddLog("warn", Lang.L("Böyle bir paket yok: '{0}'. Seçenekler: dusuk, normal, yuksek, ozel", name)); return; }
+        if (parts.Length > 1 && !SetCustomPack(parts)) return;
         ActivePack = key;
         PackSel = Array.IndexOf(PackKeys, key);
         if (Cur != null) { Cur.paket = key; SaveServers(); }
@@ -129,6 +135,39 @@ sealed partial class App
             if (p.ramMax != LoadedRamMax) { RamPending = true; AddLog("panel", Lang.L("Çekirdek ve öncelik hemen uygulandı. RAM değişikliği için 'yeniden' yaz.")); }
             else RamPending = false;
         }
+    }
+
+    // ---------- Özel paket (Terminal: SyHost.ps1 Set-CustomPack, Change-CustomPack) ----------
+    // RAM: 2 GB ile (bilgisayarın RAM'i - 2 GB) arası; en az RAM, diğer paketler gibi en çoktan 2 GB az (en az 2)
+    int CustomMaxRam() => Math.Max(2, (int)Math.Floor(TotalRam / (1024.0 * 1024 * 1024)) - 2);
+    static int CustomRamMin(int max) => Math.Min(max, Math.Max(2, max - 2));
+
+    // "paket ozel <RAM> [çekirdek]": sayılar geçerliyse yazar ve kaydeder
+    bool SetCustomPack(string[] parts)
+    {
+        Pack p = Packs["ozel"]; int maxRam = CustomMaxRam();
+        if (!int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int ram) || ram < 2 || ram > maxRam)
+        { AddLog("warn", Lang.L("RAM {0}-{1} GB arasında olmalı.", 2, maxRam)); return false; }
+        int cores = Math.Min(p.cekirdek, Threads);
+        if (parts.Length > 2 && (!int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out cores) || cores < 1 || cores > Threads))
+        { AddLog("warn", Lang.L("Çekirdek {0}-{1} arasında olmalı.", 1, Threads)); return false; }
+        p.ramMax = ram; p.ramMin = CustomRamMin(ram); p.cekirdek = cores;
+        SaveConfig();
+        return true;
+    }
+
+    // Paket ekranında + / -: seçili satırı (RAM, çekirdek, öncelik) bir adım değiştirir. Enter ile uygulanır.
+    void ChangeCustomPack(int d)
+    {
+        Pack p = Packs["ozel"];
+        if (PackField == 0) { p.ramMax = Math.Max(2, Math.Min(CustomMaxRam(), p.ramMax + d)); p.ramMin = CustomRamMin(p.ramMax); }
+        else if (PackField == 1) p.cekirdek = Math.Max(1, Math.Min(Threads, Math.Min(p.cekirdek, Threads) + d));
+        else
+        {
+            int i = Array.IndexOf(PrioCycle, p.oncelik); if (i < 0) i = 1;
+            p.oncelik = PrioCycle[Math.Max(0, Math.Min(PrioCycle.Length - 1, i + d))];
+        }
+        SaveConfig();
     }
 
     // $PrioTr[$p.oncelik]: tabloda yoksa boş

@@ -228,6 +228,7 @@ Sunucu ekranında yaz ve Enter'a bas:
 | --- | --- |
 | `baslat` · `durdur` · `yeniden` | Sunucuyu aç, kapat ya da yeniden başlat |
 | `paket dusuk` · `paket normal` · `paket yuksek` | Performans paketini değiştir (yalnızca `paket` seçim ekranını açar) |
+| `paket ozel 8 4` | Kendi paketin: 8 GB RAM, 4 çekirdek (ya da F3 → 4, ↑ ↓ ile satırı seç, + - ile değiştir) |
 | `yedek` | Dünyanın yedeğini şimdi al |
 | `oyuncular` | Kimler oyunda |
 | `adres` · `kopyala` | Adresleri göster / arkadaş adresini panoya kopyala |
@@ -236,6 +237,7 @@ Sunucu ekranında yaz ve Enter'a bas:
 | `kucuk` · `buyuk` · `ustte` · `gizle` | Pencere modları (F4, F6, F2 gibi) |
 | `temizle` | Konsolu temizle |
 | `zorla` | Yanıt vermeyen sunucuyu kapat |
+| `op <isim>` · `unop <isim>` | Oyuncuyu yönetici (OP) yap ya da yöneticiliğini geri al |
 | `menu` · `cikis` | Ana menüye dön / SyHost'u kapat (sunucu güvenle kapanır) |
 
 Bunların dışında yazdığın her şey doğrudan Minecraft'a gider: `op isim`, `kick isim`, `say merhaba`, `time set day`…

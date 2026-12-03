@@ -35,14 +35,19 @@ sealed partial class App
     // ---------- Ayarlar ----------
     public Settings Cfg;
     public Dictionary<string, Pack> Packs;
-    public static readonly string[] PackKeys = { "dusuk", "normal", "yuksek" };
-    static readonly Dictionary<string, string> PackNameKey = new(StringComparer.OrdinalIgnoreCase) { ["dusuk"] = "DÜŞÜK", ["normal"] = "NORMAL", ["yuksek"] = "YÜKSEK" };
+    // ozel: kullanıcının kendi ayarladığı paket (RAM, çekirdek, öncelik). (Terminal: SyHost.ps1 $PackKeys)
+    public static readonly string[] PackKeys = { "dusuk", "normal", "yuksek", "ozel" };
+    static readonly Dictionary<string, string> PackNameKey = new(StringComparer.OrdinalIgnoreCase) { ["dusuk"] = "DÜŞÜK", ["normal"] = "NORMAL", ["yuksek"] = "YÜKSEK", ["ozel"] = "ÖZEL" };
     static readonly Dictionary<string, string> PackDescKey = new(StringComparer.OrdinalIgnoreCase)
     {
         ["dusuk"] = "Ağır bir oyun oynarken. Sistemini en az yoran ayar.",
         ["normal"] = "Günlük kullanım. 2-5 kişi için en dengeli ayar.",
         ["yuksek"] = "Dev fabrikalar ve hızlı keşif için tam güç.",
+        ["ozel"] = "Kendi ayarın: ↑ ↓ ile satırı seç, + - ile değiştir.",
     };
+    // Özel pakette seçilebilen öncelikler (sırayla) ve paket ekranında düzenlenen satır: 0 RAM, 1 çekirdek, 2 öncelik
+    static readonly string[] PrioCycle = { "BelowNormal", "Normal", "AboveNormal", "High" };
+    public int PackField;
     public int MaxPlayers = 5;
     public int Threads = Environment.ProcessorCount;
     public double TotalRam;
@@ -172,10 +177,10 @@ sealed partial class App
     Dictionary<string, (string Label, string C1, string C2)> Badge;
     /// <summary>Konsoldaki rozet sütununun genişliği: dilin en geniş rozeti, en az 6 (Japonca 8).</summary>
     int BadgeW = 6;
-    static readonly string[] BuiltinsTr = { "yardim", "baslat", "durdur", "yeniden", "paket", "yedek", "oyuncular", "adres", "kopyala", "gizle", "kucuk", "buyuk", "ustte", "detay", "sade", "temizle", "klasor", "zorla", "menu", "cikis" };
-    static readonly string[] BuiltinsEn = { "help", "start", "stop", "restart", "pack", "backup", "players", "address", "copy", "hide", "mini", "full", "pin", "detail", "simple", "clear", "folder", "force", "menu", "exit" };
+    static readonly string[] BuiltinsTr = { "yardim", "baslat", "durdur", "yeniden", "paket", "yedek", "oyuncular", "adres", "kopyala", "gizle", "kucuk", "buyuk", "ustte", "detay", "sade", "temizle", "klasor", "zorla", "menu", "cikis", "op", "unop" };
+    static readonly string[] BuiltinsEn = { "help", "start", "stop", "restart", "pack", "backup", "players", "address", "copy", "hide", "mini", "full", "pin", "detail", "simple", "clear", "folder", "force", "menu", "exit", "op", "unop" };
     string[] Builtins;
-    static readonly string[] PlayerCmds = { "op", "deop", "kick", "ban", "pardon", "tp", "msg", "tell", "gamemode", "give", "kill", "whitelist" };
+    static readonly string[] PlayerCmds = { "op", "unop", "deop","kick", "ban", "pardon", "tp", "msg", "tell", "gamemode", "give", "kill", "whitelist" };
     static readonly string[] MiniKinds = { "join", "leave", "chat", "panel", "ok", "error", "cmd" };
 
     const string JvmBase = "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1";

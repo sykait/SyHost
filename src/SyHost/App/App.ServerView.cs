@@ -161,9 +161,11 @@ sealed partial class App
             d + "   " + Lang.L("F4 ya da Ctrl+Alt+K köşedeki küçük moda geçirir. F6 küçük modu üstte tutar.") + R,
             hd + Lang.L("5) Performans paketi") + R,
             d + "   " + Lang.L("F3 bas → ← → ile seç → Enter. Oyun oynarken DÜŞÜK, normalde NORMAL.") + R,
+            d + "   " + Lang.L("ÖZEL: RAM, çekirdek ve önceliği kendin ayarla (F3 → 4 → ↑ ↓ ve + -, ya da {0}).", k + Cmd("paket") + " ozel 8 4" + R + d) + R,
             hd + Lang.L("6) Diğer") + R,
             d + "   " + Lang.L("{0} dünyayı yedekler (zaten 3 saatte bir kendiliğinden)   F5 tüm teknik kayıtları gösterir", k + Cmd("yedek") + R + d) + R,
-            d + "   " + Lang.L("Oyun komutlarını direkt yaz: op isim (yönetici yap)  kick isim  say mesaj  time set day") + R,
+            d + "   " + Lang.L("{0} isim yönetici yapar, {1} isim yöneticiliği geri alır.", k + "op" + R + d, k + "unop" + R + d) + R,
+            d + "   " + Lang.L("Oyun komutlarını direkt yaz: kick isim  say mesaj  time set day") + R,
             "",
             c.dim + "  " + Lang.L("Tüm komutlar: {0}", string.Join(" ", Builtins)) + R,
         };
@@ -177,20 +179,23 @@ sealed partial class App
     private partial List<string> RenderPacks(int W, int H)
     {
         var rows = new List<string>();
-        int cw = (int)Math.Floor((W - 6) / 3.0); int inner = cw - 4;
+        int cw = (int)Math.Floor((W - 7) / 4.0); int inner = cw - 4;
         var cards = new List<List<string>>();
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
         {
             string key = PackKeys[i]; Pack p = Packs[key]; bool sel = i == PackSel; bool act = Ps.Eq(key, ActivePack);
+            // Özel paket seçiliyken düzenlenen satırın değeri ‹ › içinde
+            bool edit = sel && i == 3;
+            string Val(int f, string v) => edit && PackField == f ? c.brass + Bo + "‹ " + v + " ›" + R : c.text + v + R;
             string bc, tl, tr, bl, br, hz, vt;
             if (sel) { bc = c.brass; tl = "╔"; tr = "╗"; bl = "╚"; br = "╝"; hz = "═"; vt = "║"; } else { bc = c.dark; tl = "╭"; tr = "╮"; bl = "╰"; br = "╯"; hz = "─"; vt = "│"; }
             var body = new List<string>();
             body.Add("");
             body.Add(Bo + ViewPackColor(key) + (i + 1) + "  " + PackName(key) + R);
             body.Add(c.dark + Ps.Rep("─", Math.Min(18, inner)) + R);
-            body.Add(c.soft + Lang.L("RAM       ") + R + c.text + p.ramMin + "-" + p.ramMax + " GB" + R);
-            body.Add(c.soft + Lang.L("Çekirdek  ") + R + c.text + Math.Min(p.cekirdek, Threads) + " / " + Threads + R);
-            body.Add(c.soft + Lang.L("Öncelik   ") + R + c.text + ViewPrio(p.oncelik) + R);
+            body.Add(c.soft + Lang.L("RAM       ") + R + Val(0, p.ramMin + "-" + p.ramMax + " GB"));
+            body.Add(c.soft + Lang.L("Çekirdek  ") + R + Val(1, Math.Min(p.cekirdek, Threads) + " / " + Threads));
+            body.Add(c.soft + Lang.L("Öncelik   ") + R + Val(2, ViewPrio(p.oncelik)));
             body.Add("");
             foreach (string l in WordWrap(PackDesc(key), inner)) body.Add(c.dim + l + R);
             while (body.Count < 11) body.Add("");
@@ -204,9 +209,9 @@ sealed partial class App
         rows.Add("  " + Bo + c.brass + Lang.L("KAYNAK PAKETİ SEÇ") + R + c.dim + Lang.L("   Çekirdek ve öncelik anında değişir, RAM yeniden başlatınca.") + R);
         rows.Add("");
         // Kartların satır sayısı farklıysa PowerShell olmayan satırı boş ($null) sayar
-        for (int ri = 0; ri < cards[0].Count; ri++) rows.Add("  " + cards[0][ri] + " " + ViewAt(cards[1], ri) + " " + ViewAt(cards[2], ri));
+        for (int ri = 0; ri < cards[0].Count; ri++) rows.Add("  " + cards[0][ri] + " " + ViewAt(cards[1], ri) + " " + ViewAt(cards[2], ri) + " " + ViewAt(cards[3], ri));
         rows.Add("");
-        rows.Add("  " + Key("← →", Lang.L("seç")) + Key("1 2 3", Lang.L("hızlı seçim")) + Key("Enter", Lang.L("uygula")) + Key("Esc", Lang.L("vazgeç")));
+        rows.Add("  " + Key("← →", Lang.L("seç")) + Key("1 2 3 4", Lang.L("hızlı seçim")) + (PackSel == 3 ? Key("↑ ↓", Lang.L("ayar")) + Key("+ -", Lang.L("değiştir")) : "") + Key("Enter", Lang.L("uygula")) + Key("Esc", Lang.L("vazgeç")));
         while (rows.Count > H && rows.Count > 0) rows.RemoveAt(rows.Count - 1);
         while (rows.Count < H) rows.Add("");
         return rows;

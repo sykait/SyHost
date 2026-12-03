@@ -1,4 +1,4 @@
-﻿// =====================================================================
+// =====================================================================
 //  SyHost - Dil tablosu / Language table / 言語ファイル
 //  legacy/src/Lang.ps1 dosyasından birebir aktarıldı.
 //  Anahtar = Türkçe metin. Her satır: Tx("Türkçe", "English", "日本語")
@@ -51,7 +51,7 @@ static partial class Lang
         Tx("Ağır bir oyun oynarken. Sistemini en az yoran ayar.", "While you play a heavy game. Lightest on your PC.", "重いゲームをしている時に。PCへの負担が最も少ない設定。");
         Tx("Günlük kullanım. 2-5 kişi için en dengeli ayar.", "Everyday use. Best balance for 2-5 players.", "普段使い。2〜5人に最適なバランス。");
         Tx("Dev fabrikalar ve hızlı keşif için tam güç.", "Full power for huge factories and fast exploring.", "巨大な工場や高速探索のためのフルパワー。");
-        Tx("Böyle bir paket yok: '{0}'. Seçenekler: dusuk, normal, yuksek", "No such pack: '{0}'. Options: low, normal, high", "そのパックはありません: '{0}'。選択肢: low, normal, high");
+        Tx("Böyle bir paket yok: '{0}'. Seçenekler: dusuk, normal, yuksek, ozel", "No such pack: '{0}'. Options: low, normal, high, custom", "そのパックはありません: '{0}'。選択肢: low, normal, high, custom");
         Tx("Paket: {0}  ·  RAM {1}-{2} GB  ·  {3} çekirdek  ·  öncelik {4}", "Pack: {0}  ·  RAM {1}-{2} GB  ·  {3} cores  ·  priority {4}", "パック: {0}  ·  RAM {1}-{2} GB  ·  {3} コア  ·  優先度 {4}");
         Tx("Çekirdek ve öncelik hemen uygulandı. RAM değişikliği için 'yeniden' yaz.", "Cores and priority applied now. Type 'restart' to apply the RAM change.", "コアと優先度はすぐに適用されました。RAMの変更は 'restart' で反映されます。");
 
@@ -350,7 +350,7 @@ static partial class Lang
         Tx("F3 bas → ← → ile seç → Enter. Oyun oynarken DÜŞÜK, normalde NORMAL.", "Press F3 → pick with ← → → Enter. LOW while gaming, NORMAL otherwise.", "F3 → ← → で選択 → Enter。ゲーム中は「低」、普段は「標準」。");
         Tx("6) Diğer", "6) More", "6) その他");
         Tx("{0} dünyayı yedekler (zaten 3 saatte bir kendiliğinden)   F5 tüm teknik kayıtları gösterir", "{0} backs up the world (it also runs every 3 hours)   F5 shows all technical logs", "{0} でワールドをバックアップ（3時間ごとに自動でも実行）   F5 ですべてのログを表示");
-        Tx("Oyun komutlarını direkt yaz: op isim (yönetici yap)  kick isim  say mesaj  time set day", "Type game commands directly: op name (make admin)  kick name  say message  time set day", "ゲームコマンドはそのまま入力: op 名前（管理者にする）  kick 名前  say メッセージ  time set day");
+        Tx("Oyun komutlarını direkt yaz: kick isim  say mesaj  time set day", "Type game commands directly: kick name  say message  time set day", "ゲームコマンドはそのまま入力: kick 名前  say メッセージ  time set day");
         Tx("Tüm komutlar: {0}", "All commands: {0}", "すべてのコマンド: {0}");
     }
 }
