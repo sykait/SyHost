@@ -334,7 +334,25 @@ function Test-FontAvailable {
 }
 
 # SyHost'un kendi kurduğu kullanıcı yazı tipi duruyor mu?
-function Test-FontBySyHost { [IO.File]::Exists((Get-OurFontFile $FontFiles[0][0])) }
+function Test-FontBySyHost { [IO.File]::Exists((Get-OurFontFile $FontFiles[0][0])) -or [IO.File]::Exists((Get-OurFontFile $CraftFont[0])) }
+
+# Konami kodu sürprizi: Minecraft'a benzeyen yazı tipi (Monocraft + Cascadia Mono'nun çizgileri; OFL 1.1, fonts\OFL-SyHostCraft.txt).
+# İlk kez açılınca yalnızca bu kullanıcıya kurulur; kaldırırken diğerleriyle birlikte silinir. (C#: Fonts.EnsureCraft)
+$CraftFont = @('SyHostCraft-Regular.ttf', 'SyHost Craft Regular (TrueType)')
+function Install-CraftFont {
+    try {
+        $src = [IO.Path]::Combine($AppDir, 'fonts', $CraftFont[0])
+        if (-not [IO.File]::Exists($src)) { return $false }
+        [void][IO.Directory]::CreateDirectory((Get-UserFontDir))
+        $path = Get-OurFontFile $CraftFont[0]
+        if (-not [IO.File]::Exists($path) -or (New-Object IO.FileInfo $path).Length -ne (New-Object IO.FileInfo $src).Length) { [IO.File]::Copy($src, $path, $true) }
+        $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($FontRegPath)
+        try { $k.SetValue($CraftFont[1], $path, [Microsoft.Win32.RegistryValueKind]::String) } finally { $k.Close() }
+        [void][SyHost.Portable]::AddFont($path)
+        [SyHost.Portable]::FontsChanged()
+        $true
+    } catch { $false }
+}
 
 # Yazı tipini yalnızca bu kullanıcıya kur (yönetici izni gerekmez). Kurulduysa $true.
 function Install-FontPerUser {
@@ -362,7 +380,7 @@ function Uninstall-FontPerUser {
     $k = $null
     try {
         $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($FontRegPath, $true)
-        foreach ($ff in $FontFiles) {
+        foreach ($ff in ($FontFiles + , $CraftFont)) {
             $path = Get-OurFontFile $ff[0]
             for ($i = 0; $i -lt 8 -and [SyHost.Portable]::RemoveFont($path); $i++) { }
             try {
@@ -370,7 +388,7 @@ function Uninstall-FontPerUser {
             } catch { $ok = $false }
         }
         [SyHost.Portable]::FontsChanged()
-        foreach ($ff in $FontFiles) {
+        foreach ($ff in ($FontFiles + , $CraftFont)) {
             $path = Get-OurFontFile $ff[0]
             for ($i = 0; $i -lt 10 -and [IO.File]::Exists($path); $i++) { try { [IO.File]::Delete($path) } catch { Start-Sleep -Milliseconds 300 } }
             if ([IO.File]::Exists($path)) { $ok = $false }

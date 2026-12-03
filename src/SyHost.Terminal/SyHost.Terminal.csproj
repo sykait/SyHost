@@ -21,7 +21,7 @@
     <ApplicationIcon>..\SyHost\Assets\SyHost.ico</ApplicationIcon>
     <ApplicationManifest>..\SyHost\app.manifest</ApplicationManifest>
 
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
 
     <!-- Windows dosya özelliklerinde "1.0.0" görünsün ("1.0.0+<commit>" değil) -->
 

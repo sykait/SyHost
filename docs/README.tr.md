@@ -76,8 +76,8 @@ arkadaşların internetten bağlansın, yedeklerin kendiliğinden alınsın. Hep
 
 | Sürüm | Dosya | Kimin için |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.0.1.exe`** | **Herkes için (önerilen).** C# ile yazılmış yeni sürüm. |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.0.1.exe` | Aynı uygulamanın eski PowerShell sürümü (Windows'la birlikte gelen PowerShell'de çalışır). Betikleri okuyabilmek isteyenler için. |
+| **SyHost Modern (C#)** | **`SyHost-1.1.0.exe`** | **Herkes için (önerilen).** C# ile yazılmış yeni sürüm. |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.0.exe` | Aynı uygulamanın eski PowerShell sürümü (Windows'la birlikte gelen PowerShell'de çalışır). Betikleri okuyabilmek isteyenler için. |
 
 SyHost Modern ve SyHost Legacy aynı görünür ve aynı çalışır; ekrandaki sürüm satırında yalnızca `C#` ya da `Terminal` yazar. İkisi de
 aynı klasörde aynı dosyaları kullanır, istersen sonra öbürüne geçebilirsin. Her biri tek bir dosyadır, başka hiçbir
@@ -159,10 +159,13 @@ C:\Users\<ad>\SyHost\
 
 1. [Modrinth](https://modrinth.com/modpacks)'ten bir modpack'i **`.mrpack`** dosyası olarak indir.
 2. Ana menüde **Yeni sunucu ekle**'yi seç (ya da `+` tuşuna bas) ve dosyayı seç.
-3. Sunucuya bir isim ver. Pakette hazır bir dünya varsa onunla mı, yepyeni bir dünyayla mı başlayacağını seç.
-4. Özete bakıp **Enter**'a bas. Kurarak [Minecraft kullanım sözleşmesini](https://aka.ms/MinecraftEULA) kabul etmiş
+3. Sunucuya bir isim ver, sonra dünyayı seç: paketteki hazır dünya (varsa), yepyeni bir dünya ya da **kendi dünyan**
+   (klasöründeki `level.dat` ya da bir `.zip`).
+4. İstersen **shader ve resource pack'ler** ekle (`.zip`). Bunlar oyuncuların bilgisayarında çalışır; SyHost onları
+   sunucu klasörüne (`shaderpacks`, `resourcepacks`) koyar, arkadaşlarına oradan gönderebilirsin.
+5. Özete bakıp **Enter**'a bas. Kurarak [Minecraft kullanım sözleşmesini](https://aka.ms/MinecraftEULA) kabul etmiş
    olursun; SyHost bunu özette yazar.
-5. SyHost şimdi:
+6. SyHost şimdi:
    - sunucu klasörünü açar (Ayarlar'da başka bir sunucu klasörü seçmediysen `Servers` içinde),
    - bu paketin istediği Java bilgisayarında yoksa indirir ([ayrıntı](#java)),
    - NeoForge'u ya da Forge'u kendi resmî kurulum programıyla kurar, Fabric'te Fabric'in sunucu başlatıcısını indirir,
@@ -171,9 +174,27 @@ C:\Users\<ad>\SyHost\
    - paketin ayar dosyalarını ve seçtiysen dünyasını kopyalar,
    - `server.properties` dosyasını yazar (port 25565, Ayarlar'daki maksimum oyuncu sayısı) ve paket kendi simgesini
      getirmediyse Minecraft'ın sunucu listesinde görünecek SyHost simgesini ekler.
-6. **Enter**'a basınca sunucu açılır. Üstteki şeritte **SUNUCU AÇIK** yazınca hazırdır.
+7. **Enter**'a basınca sunucu açılır. Üstteki şeritte **SUNUCU AÇIK** yazınca hazırdır.
+
+Bir sunucu için sadece şunlar gerekir: **mod paketi** (`.mrpack`), **dünya**, **shader ve resource pack'ler**. Başka
+dosya göndermene ya da kopyalamana gerek yok; Java'yı, mod yükleyiciyi ve modları SyHost kendisi kurar.
 
 NeoForge, Forge ve Fabric paketleri desteklenir. Quilt paketleri henüz desteklenmiyor.
+
+### Mod paketini güncelleme
+
+Ana menüde sunucuyu seçip **G**'ye bas ya da sunucu kapalıyken sunucu ekranında `guncelle` yaz. SyHost,
+[Modrinth](https://modrinth.com/modpacks)'te aynı Minecraft sürümü ve mod yükleyicisi için paketin daha yeni bir
+sürümü olup olmadığına bakar. **D** ile yeni `.mrpack` dosyasını kendin de seçebilirsin.
+
+- Önce dünya, modlar ve ayarlar `yedekler\guncelleme-<tarih>.zip` dosyasına yedeklenir.
+- Modlar ve mod yükleyici yeni sürümle değişir; senin eklediğin modlar kalır.
+- Hiç değiştirmediğin ayar dosyaları güncellenir. Değiştirdiklerin korunur, paketin yeni hâli her birinin yanına
+  `.yeni` olarak konur; ikisini karşılaştırabilirsin.
+- Dünyan, `server.properties`, OP'ler ve beyaz liste olduğu gibi kalır.
+
+SyHost 1.0 ile kurulan sunucularda henüz paket bilgisi yok: bir kez **D** ile yeni `.mrpack` dosyasını seç, sonraki
+güncellemeler kendiliğinden bulunur.
 
 <a id="sunucu-ekrani"></a>
 ## Sunucu ekranı
@@ -222,7 +243,9 @@ geri getirir. Simgenin menüsünden sunucuyu yeniden başlatabilir ya da SyHost'
 
 ### Komutlar
 
-Sunucu ekranında yaz ve Enter'a bas:
+Sunucu ekranında yaz ve Enter'a bas. Minecraft'taki gibi yazarken satırın üstünde öneriler çıkar: **Tab** tamamlar
+(tekrar basınca sıradaki öneri), **↑ ↓** öneri seçer. `komutlar` tüm komutları açıklamalarıyla gösterir, `yardim <komut>`
+bir komutu anlatır.
 
 | Komut | Ne yapar |
 | --- | --- |
@@ -238,7 +261,22 @@ Sunucu ekranında yaz ve Enter'a bas:
 | `temizle` | Konsolu temizle |
 | `zorla` | Yanıt vermeyen sunucuyu kapat |
 | `op <isim>` · `unop <isim>` | Oyuncuyu yönetici (OP) yap ya da yöneticiliğini geri al |
+| `guncelle` | Mod paketinin yeni sürümünü ara ve kur (sunucu kapalıyken) |
+| `komutlar` · `yardim <komut>` | Tüm komutlar açıklamalarıyla / bir komutun açıklaması |
 | `menu` · `cikis` | Ana menüye dön / SyHost'u kapat (sunucu güvenle kapanır) |
+
+**Kısa komutlar** Minecraft'ın kendi komutlarını gönderir, sunucuya bir şey kurulmaz. Oyuncu yazmazsan oyundaki tek
+kişiye, birden fazla kişi varsa herkese uygulanır:
+
+| Kısa komut | Ne yapar |
+| --- | --- |
+| `gunduz` · `ogle` · `gece` | Saati ayarla |
+| `gunes` · `yagmur` · `firtina` | Havayı ayarla |
+| `iyilestir [oyuncu]` · `besle [oyuncu]` | Canı ve açlığı doldur / sadece açlığı |
+| `yaratici` · `hayatta` · `macera` · `izleyici` `[oyuncu]` | Oyun modunu değiştir |
+| `kaydet` | Dünyayı hemen kaydet |
+| `envanter ac` · `envanter kapat` | Ölünce eşyalar kaybolmasın (keepInventory) |
+| `tps` | Sunucunun hızı (NeoForge ve Forge) |
 
 Bunların dışında yazdığın her şey doğrudan Minecraft'a gider: `op isim`, `kick isim`, `say merhaba`, `time set day`…
 İngilizce komutlar da çalışır: `start`, `stop`, `backup`…
@@ -415,7 +453,7 @@ SyHost henüz dijital olarak imzalı değil; bu yüzden SmartScreen ilk açılı
 görmediği bir dosyaya karşı fazladan temkinli olabilir. Seninki SyHost'u işaretlerse:
 
 1. Dosyanın gerçek olduğunu denetle: SHA-256 değeri sürüm notlarının sonundakiyle aynı olmalı
-   (PowerShell'de: `Get-FileHash .\SyHost-1.0.1.exe`).
+   (PowerShell'de: `Get-FileHash .\SyHost-1.1.0.exe`).
 2. Üreticisine yanlış tespit olarak bildir. Microsoft Defender için:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission) ("yanlış algılandı").
 3. Başkaları da bilsin diye GitHub'da bir issue aç.
@@ -453,7 +491,7 @@ NeoForge, Forge ve Fabric için Modrinth `.mrpack` paketleri. Paketin istediği 
 yoksa indirilir.
 
 **Hangi sürümü indirmeliyim?**
-SyHost Modern'i, yani `SyHost-1.0.1.exe`'yi. SyHost Legacy (Terminal), PowerShell betiklerini okumayı sevenler için aynı uygulamadır.
+SyHost Modern'i, yani `SyHost-1.1.0.exe`'yi. SyHost Legacy (Terminal), PowerShell betiklerini okumayı sevenler için aynı uygulamadır.
 
 **Mac ya da Linux?**
 Yalnızca Windows 10 ve 11.
@@ -505,7 +543,7 @@ SyHost/
 ├── legacy/                 SyHost Legacy (Windows PowerShell 5.1)
 │   ├── src/                SyHost.ps1 ve parçaları, C# yardımcıları, metinler
 │   ├── config/             varsayılan ayarlar (iki sürüm de kullanır)
-│   └── fonts/              Cascadia Mono (SIL Open Font License 1.1)
+│   └── fonts/              Cascadia Mono, SyHost Craft (SIL Open Font License 1.1)
 ├── build/                  Build.ps1, Sync-Lang.ps1, Render-Screens.ps1, Build-Banner.ps1, Build-Icons.ps1
 ├── tests/parity/           Run-Parity.ps1 ve senaryolar
 ├── docs/                   bu sayfa (Türkçe ve 日本語), resimler, sürüm notları
@@ -528,5 +566,7 @@ SyHost **kaynak görünür** bir projedir: kodu görebilir, indirebilir ve kişi
 
 Satış ve ticari kullanım yazılı izin olmadan yasaktır. Ayrıntılar: [LICENSE.md](../LICENSE.md).
 Cascadia Mono yazı tipi SIL Open Font License 1.1 ile lisanslıdır ([legacy/fonts/OFL.txt](../legacy/fonts/OFL.txt)).
+SyHost küçük bir sürpriz yazı tipi de taşır, "SyHost Craft": Idrees Hassan'ın [Monocraft](https://github.com/IdreesInc/Monocraft)'ı ve
+Cascadia Mono'nun çizgi işaretleri; o da SIL Open Font License 1.1 ile ([ayrıntı](../legacy/fonts/OFL-SyHostCraft.txt)).
 
 Minecraft, Mojang Studios'un ticari markasıdır. SyHost, Mojang veya Microsoft ile bağlantılı değildir.

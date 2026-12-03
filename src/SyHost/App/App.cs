@@ -229,6 +229,8 @@ sealed partial class App
         CloseGuard.Install();
         Tray.Start(Title);
         Native.MakeOpaque();
+        // Her açılışta ekranın tam ortasında (sonra istediğin yere taşıyabilirsin)
+        Win.buyukX = null; Win.buyukY = null;
         SetUiMode("buyuk", NoSave: true);
         SplashStart = NoSplash ? T() - SplashLen - 1 : T();
         StartPlayit();
@@ -507,6 +509,10 @@ sealed partial class App
             };
             foreach (var sv in i.GetProperty("Saves").EnumerateArray()) info.Saves.Add(sv.GetString());
             Wiz = new WizardState { Step = wz.GetProperty("step").GetString(), Info = info, Name = wz.GetProperty("name").GetString(), WorldSel = wz.GetProperty("worldSel").GetInt32() };
+            if (Has(wz, "worldSrc", out v)) Wiz.WorldSrc = v.GetString();
+            if (Has(wz, "note", out v)) Wiz.Note = v.GetString();
+            if (Has(wz, "shaders", out v)) foreach (var x in v.EnumerateArray()) Wiz.Shaders.Add(x.GetString());
+            if (Has(wz, "resources", out v)) foreach (var x in v.EnumerateArray()) Wiz.Resources.Add(x.GetString());
             if (Has(wz, "target", out v)) Wiz.Target = v.GetString();
             if (Has(wz, "startedAt", out v)) Wiz.StartedAt = Dt(v);
             if (Has(wz, "sync", out var sy))
@@ -522,6 +528,21 @@ sealed partial class App
                 if (Has(sy, "failed", out v)) { var f = new List<string>(); foreach (var x in v.EnumerateArray()) f.Add(x.GetString()); sync.Failed = f; }
                 Wiz.Sync = sync;
             }
+        }
+        // Mod paketi güncelleme ekranı: {"server": id, "step": "ukontrol|uonay|uindir", "oldVer", "check": {state,current,latest,fileName}, "note", "pct"}
+        if (Has(st, "update", out var up))
+        {
+            var srv = Servers.Find(x => x.id == up.GetProperty("server").GetString());
+            Wiz = new WizardState { Mode = "guncelle", Step = up.GetProperty("step").GetString(), Server = srv, Name = srv?.ad, StartedAt = Now() };
+            if (Has(up, "oldVer", out v)) Wiz.OldVer = v.GetString();
+            if (Has(up, "note", out v)) Wiz.Note = v.GetString();
+            if (Has(up, "check", out var ck))
+                Wiz.CheckRes = new PackCheck
+                {
+                    State = ck.GetProperty("state").GetString(), Current = Has(ck, "current", out v) ? v.GetString() : "",
+                    Latest = Has(ck, "latest", out v) ? v.GetString() : "", FileName = Has(ck, "fileName", out v) ? v.GetString() : "",
+                };
+            if (Has(up, "pct", out v)) { Wiz.Dl = new PackJob(); Wiz.Dl.Pct = v.GetInt32(); }
         }
         ApplyScenarioScreens(st);
     }

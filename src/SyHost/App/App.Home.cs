@@ -54,6 +54,8 @@ sealed partial class App
             case ConsoleKey.Escape: return;
         }
         if (ctrl && k.Key == ConsoleKey.Q) { StartOutro(); return; }
+        // G (Türkçe) / U: seçili sunucunun mod paketini güncelle
+        if ((LetterKey(k) == ConsoleKey.G || LetterKey(k) == ConsoleKey.U) && !ctrl) { if (HomeSel < Servers.Count && Allow("homeEnter", 800)) StartUpdate(Servers[HomeSel]); return; }
         if (k.Key == ConsoleKey.L && !ctrl) { if (Allow("lang", 1500)) SwitchLanguage(); return; }
         // PowerShell'de -eq harflerde büyük-küçük ayırmaz: '+', 'n' ya da 'N'
         if (k.KeyChar == '+' || k.KeyChar == 'n' || k.KeyChar == 'N') { HomeSel = Servers.Count; StartWizard(); }
@@ -132,7 +134,7 @@ sealed partial class App
                 c.soft + Lang.L("Sürüm     ") + R + c.text + "Minecraft " + sv.mc + "  ·  " + HomeLoaderName(sv.loader) + " " + sv.loaderSurum + R,
                 c.soft + Lang.L("Paket     ") + R + Bo + PackColor[pk] + PackName(pk) + R + c.dim + Lang.L("   ·   Java {0}   ·   dünya {1}", sv.java, WorldSizeCache[id]) + R,
                 c.soft + Lang.L("Klasör    ") + R + c.dim + sv.klasor + R,
-                c.dim + Lang.L("Enter ile aç: sunucu kendiliğinden başlar.") + R,
+                c.dim + Lang.L("Enter ile aç: sunucu kendiliğinden başlar.") + c.dark + "  ·  " + R + c.brass + (Lang.Code == "tr" ? "G" : "U") + R + c.dim + Lang.L(" mod paketini güncelle") + R,
             }, Math.Min(W, 90))) rows.Add(" " + l);
         }
         else
@@ -142,7 +144,7 @@ sealed partial class App
                 c.text + Lang.L("Enter'a bas, Modrinth paketini (.mrpack) seç.") + R,
                 c.soft + Lang.L("Java, mod yükleyici, modlar ve ayarlar kendiliğinden kurulur.") + R,
                 c.dim + Lang.L("Desteklenen: NeoForge · Forge · Fabric") + R,
-                "",
+                c.brass + Lang.L("Gereken tek şey: mod paketi, dünya, shader ve resource pack'ler.") + R,
             }, Math.Min(W, 90))) rows.Add(" " + l);
         }
         if (!string.IsNullOrEmpty(HomeMsg) && Now() < HomeMsgUntil) { rows.Add(""); rows.Add("  " + c.yellow + "● " + HomeMsg + R); }

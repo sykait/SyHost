@@ -1,0 +1,11 @@
+SyHost Craft (SyHostCraft-Regular.ttf)
+
+Used only by an easter egg in SyHost. It is Monocraft with the box-drawing, block, braille and symbol
+glyphs that Monocraft lacks taken from Cascadia Mono, renamed to "SyHost Craft".
+Build script: build/fonts/make-craft-font.py
+
+Monocraft: Copyright (c) 2022, Idrees Hassan (https://github.com/IdreesInc/Monocraft)
+Cascadia Mono glyphs: Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code.
+
+Both are licensed under the SIL Open Font License, Version 1.1. The full license text is in OFL.txt
+next to this file and at https://openfontlicense.org

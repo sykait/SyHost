@@ -14,7 +14,7 @@
     <ApplicationIcon>Assets\SyHost.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <!-- Windows dosya özelliklerinde "1.0.0" görünsün ("1.0.0+<commit>" değil) -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>SyHost</Product>
@@ -44,7 +44,14 @@
     <!-- Varsayılan ayarlar: iki sürüm aynı dosyayı kullanır (tek kaynak: legacy\config) -->
     <EmbeddedResource Include="..\..\legacy\config\default-settings.json" LogicalName="default-settings.json" />
     <!-- Cascadia Mono (SIL OFL 1.1): bilgisayarda yoksa kullanıcıya kurulur -->
-    <EmbeddedResource Include="..\..\legacy\fonts\CascadiaMono-Regular.ttf;..\..\legacy\fonts\CascadiaMono-Bold.ttf;..\..\legacy\fonts\OFL.txt" LogicalName="fonts\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\legacy\fonts\CascadiaMono-Regular.ttf;..\..\legacy\fonts\CascadiaMono-Bold.ttf;..\..\legacy\fonts\OFL.txt;..\..\legacy\fonts\SyHostCraft-Regular.ttf;..\..\legacy\fonts\OFL-SyHostCraft.txt" LogicalName="fonts\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- İki sürümün ortak kodu (C# 5): komut listesi ve mod paketi araçları. Terminal sürümü aynı dosyaları
+       SyHost.Core.dll içinde derler. -->
+  <ItemGroup>
+    <Compile Include="..\..\legacy\src\SyHost.Commands.cs" Link="Shared\SyHost.Commands.cs" />
+    <Compile Include="..\..\legacy\src\SyHost.Packs.cs" Link="Shared\SyHost.Packs.cs" />
   </ItemGroup>
 
 </Project>

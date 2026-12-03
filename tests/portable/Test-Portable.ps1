@@ -305,7 +305,7 @@ try { Copy-SyHostExe (Join-Path $WorkRoot 'yok.exe') $lockExe } catch { $caught 
 Check ($caught -is [System.IO.FileNotFoundException] -and $caught.Message -notmatch 'Exception calling') "Copy-SyHostExe: kaynak yoksa C#'taki hata metni ($($caught.Message))"
 
 # Get-ExeVersion
-if ($CsExe) { $v = Get-ExeVersion $CsExe; Check ($v -is [version] -and $v -eq [version]'1.0.1.0') "Get-ExeVersion: C# SyHost.exe $v" }
+if ($CsExe) { $v = Get-ExeVersion $CsExe; Check ($v -is [version] -and $v -eq [version]'1.1.0.0') "Get-ExeVersion: C# SyHost.exe $v" }
 Check ($null -eq (Get-ExeVersion $src)) 'Get-ExeVersion: sürüm bilgisi olmayan dosya $null'
 Check ($null -eq (Get-ExeVersion (Join-Path $WorkRoot 'yok.exe'))) 'Get-ExeVersion: olmayan dosya $null'
 Check ((Get-ExeVersion $Sleeper) -eq [version]'0.0.0.0') 'Get-ExeVersion: sürümü 0.0.0.0 olan exe'

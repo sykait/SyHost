@@ -538,6 +538,7 @@ sealed partial class App
 
     private partial void HidePanel()
     {
+        RecordWinPos();   // geri getirilince aynı yerde açılsın
         if (!TestMode) Native.Hide();
         if (!HideTipShown)
         {

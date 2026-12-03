@@ -128,6 +128,14 @@ sealed partial class App
     public string InputText = "";
     public List<string> History = new();
     public int HistIdx = -1;
+    // Öneriler (Tab): seçili öneri, art arda Tab'da dolaşılan satır ve son tamamlanan satır
+    public int SugSel;
+    public string TabBase, TabLast;
+    public int TabSel;
+    public int CmdPage;                 // komutlar ekranının sayfası
+    // Konami kodu (↑ ↑ ↓ ↓ ← → ← → B A): sürpriz yazı tipi
+    public List<ConsoleKey> KonamiKeys = new();
+    public bool CraftOn;
     public bool Dirty = true;
     public DateTime LastRender = DateTime.MinValue;
     public string LastSize = "";
@@ -177,8 +185,8 @@ sealed partial class App
     Dictionary<string, (string Label, string C1, string C2)> Badge;
     /// <summary>Konsoldaki rozet sütununun genişliği: dilin en geniş rozeti, en az 6 (Japonca 8).</summary>
     int BadgeW = 6;
-    static readonly string[] BuiltinsTr = { "yardim", "baslat", "durdur", "yeniden", "paket", "yedek", "oyuncular", "adres", "kopyala", "gizle", "kucuk", "buyuk", "ustte", "detay", "sade", "temizle", "klasor", "zorla", "menu", "cikis", "op", "unop" };
-    static readonly string[] BuiltinsEn = { "help", "start", "stop", "restart", "pack", "backup", "players", "address", "copy", "hide", "mini", "full", "pin", "detail", "simple", "clear", "folder", "force", "menu", "exit", "op", "unop" };
+    static readonly string[] BuiltinsTr = { "yardim", "baslat", "durdur", "yeniden", "paket", "yedek", "oyuncular", "adres", "kopyala", "gizle", "kucuk", "buyuk", "ustte", "detay", "sade", "temizle", "klasor", "zorla", "menu", "cikis", "op", "unop", "komutlar", "guncelle" };
+    static readonly string[] BuiltinsEn = { "help", "start", "stop", "restart", "pack", "backup", "players", "address", "copy", "hide", "mini", "full", "pin", "detail", "simple", "clear", "folder", "force", "menu", "exit", "op", "unop", "commands", "update" };
     string[] Builtins;
     static readonly string[] PlayerCmds = { "op", "unop", "deop","kick", "ban", "pardon", "tp", "msg", "tell", "gamemode", "give", "kill", "whitelist" };
     static readonly string[] MiniKinds = { "join", "leave", "chat", "panel", "ok", "error", "cmd" };
@@ -263,8 +271,19 @@ sealed class InstallResult
 /// <summary>Sunucu kurulum sihirbazı ($Wiz).</summary>
 sealed class WizardState
 {
-    public string Step = "isim";    // isim | dunya | onay | kurulum | bitti | hata
+    public string Step = "isim";    // isim | dunya | ekstra | onay | kurulum | bitti | hata  (güncelleme: ukontrol | uonay | uindir)
+    public string Mode = "kur";     // kur | guncelle
     public PackInfo Info;
+    public string WorldSrc;         // kendi dünyan (level.dat ya da .zip)
+    public List<string> Shaders = new(), Resources = new();
+    public PackJob Post;            // kurulumdan sonraki adımlar (SyHost.Packs.cs)
+    public int PostBase;            // Sync.Steps içinde bu adımların başladığı sıra
+    public ServerEntry Server;      // güncellenen sunucu
+    public PackJob Check, Dl;
+    public PackCheck CheckRes;
+    public string OldVer, NewVer, DlPath, Staging;
+    public PackMergeReport Report;
+    public string Note;             // ekranda sarı uyarı (seçilen dosya dünya değil vb.)
     public string Name;
     public int WorldSel;
     public InstallSync Sync;

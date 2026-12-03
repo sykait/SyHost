@@ -70,8 +70,8 @@ Get it from the **[Releases page](https://github.com/sykait/SyHost/releases/late
 
 | Edition | File | Who it's for |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.0.1.exe`** | **Everyone (recommended).** The new edition, written in C#. |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.0.1.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
+| **SyHost Modern (C#)** | **`SyHost-1.1.0.exe`** | **Everyone (recommended).** The new edition, written in C#. |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.0.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
 
 SyHost Modern and SyHost Legacy look and work the same; only the version line on screen says `C#` or `Terminal`. They keep the same
 files in the same folder, so you can switch later. Each one is a single file and there is nothing else to download.
@@ -147,10 +147,13 @@ C:\Users\<name>\SyHost\
 
 1. Download a modpack from [Modrinth](https://modrinth.com/modpacks) as an **`.mrpack`** file.
 2. In the main menu choose **Add a new server** (or press `+`) and pick the file.
-3. Give the server a name. If the pack comes with a ready-made world, choose it or a brand new world.
-4. Check the summary and press **Enter**. By installing you accept the
+3. Give the server a name, then choose the world: the pack's ready-made world (if it has one), a brand new world, or
+   **your own world** (the `level.dat` in its folder, or a `.zip`).
+4. Optionally add **shader packs and resource packs** (`.zip`). They run on the players' PCs; SyHost puts them in the
+   server folder (`shaderpacks`, `resourcepacks`) so you can send them to your friends from there.
+5. Check the summary and press **Enter**. By installing you accept the
    [Minecraft EULA](https://aka.ms/MinecraftEULA); SyHost says so on the summary.
-5. SyHost now:
+6. SyHost now:
    - creates the server folder (in `Servers`, unless you chose another server folder in Settings),
    - downloads the Java this pack needs if your PC doesn't have it ([more](#java)),
    - installs NeoForge or Forge with their official installer, or downloads Fabric's server launcher,
@@ -159,9 +162,27 @@ C:\Users\<name>\SyHost\
    - copies the pack's config files and, if you chose it, its world,
    - writes `server.properties` (port 25565, the max players from Settings) and, unless the pack brings its own,
      adds SyHost's icon for Minecraft's server list.
-6. Press **Enter** to open the server. It is ready when the bar at the top says **SERVER ONLINE**.
+7. Press **Enter** to open the server. It is ready when the bar at the top says **SERVER ONLINE**.
+
+A server needs only these: the **modpack** (`.mrpack`), a **world**, and the **shader and resource packs**. You don't
+need to send or copy any other files; SyHost installs Java, the mod loader and the mods itself.
 
 NeoForge, Forge and Fabric packs are supported. Quilt packs are not supported yet.
+
+### Updating a modpack
+
+Select a server in the main menu and press **U** (**G** in Turkish), or type `update` in the server screen while the
+server is stopped. SyHost asks [Modrinth](https://modrinth.com/modpacks) whether the pack has a newer version for the
+same Minecraft version and mod loader. You can also choose a new `.mrpack` file yourself with **D**.
+
+- First the world, mods and settings are backed up to `yedekler\guncelleme-<date>.zip`.
+- The mods and the mod loader are replaced with the new version; mods you added yourself stay.
+- Config files you never changed are updated. The ones you changed are kept, and the pack's new version is put next to
+  each one as `.yeni`, so you can compare them.
+- Your world, `server.properties`, ops and the whitelist stay as they are.
+
+Servers installed with SyHost 1.0 have no pack info yet: choose the new `.mrpack` with **D** once, and later updates are
+found automatically.
 
 ## The server screen
 
@@ -210,7 +231,9 @@ crashes within 10 minutes it stops trying, so you can look at the details with F
 
 ### Commands
 
-Type in the server screen and press Enter:
+Type in the server screen and press Enter. Like in Minecraft, suggestions appear above the line while you type:
+**Tab** completes (press it again for the next suggestion), **↑ ↓** pick a suggestion. `commands` lists every command
+with its description, and `help <command>` explains one.
 
 | Command | What it does |
 | --- | --- |
@@ -226,7 +249,22 @@ Type in the server screen and press Enter:
 | `clear` | Clear the console |
 | `force` | Stop a server that doesn't respond |
 | `op <name>` · `unop <name>` | Make a player an admin (op) or take it back |
+| `update` | Look for a new version of the modpack and install it (server stopped) |
+| `commands` · `help <command>` | All commands with descriptions / explain one command |
 | `menu` · `exit` | Back to the main menu / quit SyHost (the server stops safely) |
+
+**Shortcuts** send Minecraft's own commands, nothing is installed on the server. Leave out the player and they apply to
+the only player online, or to everyone:
+
+| Shortcut | What it does |
+| --- | --- |
+| `day` · `noon` · `night` | Set the time |
+| `sun` · `rain` · `thunder` | Set the weather |
+| `heal [player]` · `feed [player]` | Fill health and hunger / hunger only |
+| `creative` · `survival` · `adventure` · `spectator` `[player]` | Change the game mode |
+| `save` | Save the world now |
+| `keepinv on` · `keepinv off` | Keep items when you die (keepInventory) |
+| `tps` | Server speed (NeoForge and Forge) |
 
 Anything else goes straight to Minecraft: `op name`, `kick name`, `say hello`, `time set day`…
 The Turkish command names (`baslat`, `durdur`, `yedek`…) work in every language.
@@ -396,7 +434,7 @@ SyHost is not code-signed yet, so SmartScreen may warn the first time and a secu
 a file it has never seen. If yours flags SyHost:
 
 1. Check that the file is the real one: its SHA-256 must match the value at the end of the release notes
-   (in PowerShell: `Get-FileHash .\SyHost-1.0.1.exe`).
+   (in PowerShell: `Get-FileHash .\SyHost-1.1.0.exe`).
 2. Report it to the vendor as a false positive. For Microsoft Defender:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission) ("incorrectly detected").
 3. Open an issue on GitHub so others know.
@@ -433,7 +471,7 @@ Modrinth `.mrpack` packs for NeoForge, Forge and Fabric. Java 8, 17, 21 or 25 is
 and your PC doesn't have it.
 
 **Which edition should I take?**
-SyHost Modern, `SyHost-1.0.1.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
+SyHost Modern, `SyHost-1.1.0.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
 
 **Mac or Linux?**
 Windows 10 and 11 only.
@@ -483,7 +521,7 @@ SyHost/
 ├── legacy/                 SyHost Legacy (Windows PowerShell 5.1)
 │   ├── src/                SyHost.ps1 and its parts, C# helpers, texts
 │   ├── config/             default settings (both editions)
-│   └── fonts/              Cascadia Mono (SIL Open Font License 1.1)
+│   └── fonts/              Cascadia Mono, SyHost Craft (SIL Open Font License 1.1)
 ├── build/                  Build.ps1, Sync-Lang.ps1, Render-Screens.ps1, Build-Banner.ps1, Build-Icons.ps1
 ├── tests/parity/           Run-Parity.ps1 and the scenarios
 ├── docs/                   this page in Türkçe and 日本語, images, release notes
@@ -506,5 +544,7 @@ SyHost is **source-available**: you can view it, download it and use it personal
 
 Selling it or using it commercially without written permission is not allowed. Details: [LICENSE.md](LICENSE.md).
 The Cascadia Mono font is licensed under the SIL Open Font License 1.1 ([legacy/fonts/OFL.txt](legacy/fonts/OFL.txt)).
+SyHost also carries a small surprise font, "SyHost Craft": [Monocraft](https://github.com/IdreesInc/Monocraft) by Idrees Hassan
+with line glyphs from Cascadia Mono, also under the SIL Open Font License 1.1 ([details](legacy/fonts/OFL-SyHostCraft.txt)).
 
 Minecraft is a trademark of Mojang Studios. SyHost is not affiliated with Mojang or Microsoft.

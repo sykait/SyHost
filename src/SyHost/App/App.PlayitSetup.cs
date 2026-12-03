@@ -259,7 +259,7 @@ sealed partial class App
                 rows.Add(In(Lang.L("3. Sesli sohbet modu kullanıyorsan bir tane de \"MC: Simple Voice Chat\" tüneli oluştur.")));
                 rows.Add(In(Lang.L("4. Tünellerin adreslerini aşağıya yapıştır (sağ tık = yapıştır).")));
                 rows.Add("");
-                string caret = Ps.Int(T() * 2) % 2 == 0 ? c.brass + "▌" : " ";
+                string caret = c.brass + "▌";   // yanıp sönmez
                 (string Label, string Hint, string Val)[] f =
                 {
                     (Lang.L("Minecraft adresi"), Lang.L("(ör. bir-sey.joinmc.link veya xxx.tun.ply.gg)"), Fr.McAddr),

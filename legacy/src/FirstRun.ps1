@@ -640,7 +640,7 @@ function Render-PlayitStep($rows, [int]$W) {
         $rows.Add((Soft-Row (L '3. Sesli sohbet modu kullanıyorsan bir tane de "MC: Simple Voice Chat" tüneli oluştur.')))
         $rows.Add((Soft-Row (L '4. Tünellerin adreslerini aşağıya yapıştır (sağ tık = yapıştır).')))
         $rows.Add('')
-        $caret = if ([int]((T) * 2) % 2 -eq 0) { $c.brass + '▌' } else { ' ' }
+        $caret = $c.brass + '▌'   # yanıp sönmez
         $f = @(
             @((L 'Minecraft adresi'), (L '(ör. bir-sey.joinmc.link veya xxx.tun.ply.gg)'), [string]$Fr.McAddr),
             @((L 'Sesli sohbet adresi'), (L '(yoksa boş bırakıp Enter)'), [string]$Fr.VoiceAddr)

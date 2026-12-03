@@ -557,6 +557,8 @@ sealed partial class App
 
     void SetUiMode(string m, bool NoSave = false)
     {
+        // Ekran değişirken (NoSave) de pencerenin o anki yeri hatırlansın: küçük mod en son bırakıldığı yere döner
+        if (m != UiMode) RecordWinPos();
         if (!NoSave) SaveWinState();
         UiMode = m;
         if (TestMode) return;
@@ -634,14 +636,23 @@ sealed partial class App
             default:
             {
                 rows = RenderServer(W, H);
+                // Öneriler giriş satırının hemen üstünde (Minecraft'taki gibi), alttaki satırların üzerine çizilir
+                CmdSuggest sug = InputSuggest();
+                List<string> box = SuggestRows(W, sug);
+                for (int bi = 0; bi < box.Count && bi < rows.Count; bi++) rows[rows.Count - box.Count + bi] = box[bi];
                 string promptCol = (S != null && S.Running) ? c.green : c.red;
                 string prompt = " " + promptCol + Bo + "❯" + R + " ";
-                int maxIn = W - 4;
+                int maxIn = W - 5;
                 string shown = TailByWidth(InputText, maxIn);   // sığmayan baş kısım görünmez (geniş karakter 2 sütun)
+                // İmleç yanıp sönmez: konsolun kendi imleci hiç gösterilmez, yerine sabit bir çizgi çizilir
+                string caret = c.brass + "▏" + R;
                 if (Mode == "closing") rows.Add("");
-                else if (shown.Length == 0) rows.Add(prompt + c.dark + Lang.L("komut yaz... (F1 yardım)") + R);
-                else rows.Add(prompt + c.text + shown + R);
-                showCursor = Mode != "closing"; cursorCol = 4 + VLen(shown);
+                else if (shown.Length == 0) rows.Add(prompt + caret + c.dark + Lang.L("komut yaz... (F1 yardım)") + R);
+                else
+                {
+                    string ghost = Cmds.Ghost(InputText, sug, SugSel);
+                    rows.Add(prompt + c.text + shown + R + caret + (ghost.Length > 0 ? c.dark + FitV(ghost, Math.Max(0, maxIn - VLen(shown))) + R : ""));
+                }
                 break;
             }
         }

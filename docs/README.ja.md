@@ -76,8 +76,8 @@ Modrinth の Modpack（`.mrpack`）を選ぶだけで、必要な Java、MOD ロ
 
 | 版 | ファイル | 対象 |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.0.1.exe`** | **すべての方へ（おすすめ）。** C# で書かれた新しい版です。 |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.0.1.exe` | 同じアプリの以前からある PowerShell 版（Windows に標準で入っている PowerShell で動きます）。スクリプトを読んでみたい方向けです。 |
+| **SyHost Modern (C#)** | **`SyHost-1.1.0.exe`** | **すべての方へ（おすすめ）。** C# で書かれた新しい版です。 |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.0.exe` | 同じアプリの以前からある PowerShell 版（Windows に標準で入っている PowerShell で動きます）。スクリプトを読んでみたい方向けです。 |
 
 SyHost Modern と SyHost Legacy は見た目も動きも同じで、違うのは画面のバージョン行に `C#` か `Terminal` と出ることだけです。
 同じフォルダーで同じファイルを使うので、あとから乗り換えることもできます。どちらもファイルはひとつだけで、
@@ -161,10 +161,13 @@ C:\Users\<ユーザー名>\SyHost\
 
 1. [Modrinth](https://modrinth.com/modpacks) から Modpack を **`.mrpack`** ファイルとしてダウンロードします。
 2. メインメニューで **新しいサーバーを追加** を選び（または `+` キー）、そのファイルを選びます。
-3. サーバーに名前を付けます。パックにワールドが入っている場合は、そのワールドで始めるか、新しいワールドを作るかを選びます。
-4. 確認画面を見て **Enter**。インストールすると [Minecraft EULA](https://aka.ms/MinecraftEULA) に同意したことになります
+3. サーバーに名前を付け、ワールドを選びます: パックに入っているワールド（ある場合）、新しいワールド、または
+   **自分のワールド**（フォルダー内の `level.dat` または `.zip`）。
+4. 必要なら **シェーダーパックとリソースパック**（`.zip`）を追加します。これらはプレイヤーの PC で動くので、SyHost は
+   サーバーフォルダー（`shaderpacks`、`resourcepacks`）に置きます。そこからフレンドに送れます。
+5. 確認画面を見て **Enter**。インストールすると [Minecraft EULA](https://aka.ms/MinecraftEULA) に同意したことになります
    （確認画面にも表示されます）。
-5. SyHost が次のことを行います:
+6. SyHost が次のことを行います:
    - サーバーフォルダーを作成（設定で別のサーバーフォルダーを選んでいなければ `Servers` の中）
    - このパックに必要な Java が PC になければダウンロード（[詳しくはこちら](#java)）
    - NeoForge・Forge は公式インストーラーでインストール、Fabric は公式のサーバーランチャーをダウンロード
@@ -172,9 +175,27 @@ C:\Users\<ユーザー名>\SyHost\
    - パックの設定ファイルと、選んだ場合はワールドをコピー
    - `server.properties` を書き込み（ポート 25565、設定の最大プレイヤー数）、パックにアイコンがなければ
      Minecraft のサーバー一覧に表示される SyHost のアイコンを追加
-6. **Enter** でサーバーが起動します。上部のバーに **サーバー稼働中** と出れば準備完了です。
+7. **Enter** でサーバーが起動します。上部のバーに **サーバー稼働中** と出れば準備完了です。
+
+サーバーに必要なのは **モッドパック**（`.mrpack`）、**ワールド**、**シェーダーとリソースパック** だけです。ほかのファイルを
+送ったりコピーしたりする必要はありません。Java、モッドローダー、MOD は SyHost が自分でインストールします。
 
 対応しているのは NeoForge・Forge・Fabric のパックです。Quilt のパックにはまだ対応していません。
+
+### モッドパックの更新
+
+メインメニューでサーバーを選んで **U** を押すか、サーバー停止中にサーバー画面で `update` と入力します。SyHost は
+[Modrinth](https://modrinth.com/modpacks) で、同じ Minecraft バージョンとモッドローダー向けの新しいバージョンがあるかを確認します。
+**D** で新しい `.mrpack` ファイルを自分で選ぶこともできます。
+
+- まずワールド、MOD、設定を `yedekler\guncelleme-<日付>.zip` にバックアップします。
+- MOD とモッドローダーは新しいバージョンに置き換わります。自分で追加した MOD は残ります。
+- 一度も変更していない設定ファイルは更新されます。変更したものはそのまま残り、パックの新しいものは `.yeni` として隣に
+  置かれるので、見比べられます。
+- ワールド、`server.properties`、OP、ホワイトリストはそのまま残ります。
+
+SyHost 1.0 でインストールしたサーバーにはまだパック情報がありません。一度 **D** で新しい `.mrpack` を選べば、次からの
+更新は自動で見つかります。
 
 <a id="server-screen"></a>
 ## サーバー画面
@@ -225,7 +246,8 @@ C:\Users\<ユーザー名>\SyHost\
 
 ### コマンド
 
-サーバー画面で入力して Enter:
+サーバー画面で入力して Enter。Minecraft と同じように、入力中は行の上に候補が出ます。**Tab** で補完（もう一度押すと次の候補）、
+**↑ ↓** で候補を選択。`commands` ですべてのコマンドを説明付きで表示、`help <コマンド>` で 1 つのコマンドを説明します。
 
 | コマンド | 動作 |
 | --- | --- |
@@ -241,7 +263,22 @@ C:\Users\<ユーザー名>\SyHost\
 | `clear` | コンソールをクリア |
 | `force` | 応答しないサーバーを強制停止 |
 | `op <名前>` · `unop <名前>` | プレイヤーを管理者（OP）にする／外す |
+| `update` | モッドパックの新しいバージョンを探してインストール（サーバー停止中） |
+| `commands` · `help <コマンド>` | すべてのコマンドと説明 / 1 つのコマンドの説明 |
 | `menu` · `exit` | メインメニューへ / SyHost を終了（サーバーは安全に停止します） |
+
+**ショートカット** は Minecraft 自身のコマンドを送るだけで、サーバーには何もインストールしません。プレイヤーを省くと、
+オンラインが 1 人ならその人、それ以外は全員に効きます:
+
+| ショートカット | 内容 |
+| --- | --- |
+| `day` · `noon` · `night` | 時刻を変更 |
+| `sun` · `rain` · `thunder` | 天気を変更 |
+| `heal [プレイヤー]` · `feed [プレイヤー]` | 体力と満腹度を回復 / 満腹度だけ |
+| `creative` · `survival` · `adventure` · `spectator` `[プレイヤー]` | ゲームモードを変更 |
+| `save` | 今すぐワールドを保存 |
+| `keepinv on` · `keepinv off` | 死んでもアイテムを失わない (keepInventory) |
+| `tps` | サーバーの速度（NeoForge と Forge） |
 
 それ以外の入力はそのまま Minecraft に送られます: `op 名前`、`kick 名前`、`say こんにちは`、`time set day`…
 トルコ語のコマンド名（`baslat`、`durdur`、`yedek`…）もどの言語でも使えます。
@@ -423,7 +460,7 @@ SyHost にはまだコード署名がないため、初回は SmartScreen が警
 ファイルとして慎重に扱うこともあります。SyHost が検出された場合は:
 
 1. 本物のファイルか確認してください。SHA-256 がリリースノートの最後の値と一致する必要があります
-   （PowerShell で `Get-FileHash .\SyHost-1.0.1.exe`）。
+   （PowerShell で `Get-FileHash .\SyHost-1.1.0.exe`）。
 2. 誤検出としてメーカーに報告してください。Microsoft Defender の場合:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission)（「誤って検出された」）。
 3. ほかの人にも分かるよう、GitHub に issue を立ててください。
@@ -461,7 +498,7 @@ NeoForge・Forge・Fabric 用の Modrinth `.mrpack` パックです。パック�
 ダウンロードします。
 
 **どちらの版をダウンロードすればいい？**
-SyHost Modern の `SyHost-1.0.1.exe` です。SyHost Legacy (Terminal) は PowerShell スクリプトを読んでみたい方のための、同じアプリです。
+SyHost Modern の `SyHost-1.1.0.exe` です。SyHost Legacy (Terminal) は PowerShell スクリプトを読んでみたい方のための、同じアプリです。
 
 **Mac / Linux は？**
 Windows 10 / 11 専用です。
@@ -512,7 +549,7 @@ SyHost/
 ├── legacy/                 SyHost Legacy（Windows PowerShell 5.1）
 │   ├── src/                SyHost.ps1 とその部品、C# ヘルパー、テキスト
 │   ├── config/             既定の設定（両方の版で使用）
-│   └── fonts/              Cascadia Mono（SIL Open Font License 1.1）
+│   └── fonts/              Cascadia Mono、SyHost Craft（SIL Open Font License 1.1）
 ├── build/                  Build.ps1、Sync-Lang.ps1、Render-Screens.ps1、Build-Banner.ps1、Build-Icons.ps1
 ├── tests/parity/           Run-Parity.ps1 とシナリオ
 ├── docs/                   このページ（Türkçe・日本語）、画像、リリースノート
@@ -535,5 +572,7 @@ SyHost は**ソース公開型**のプロジェクトです。閲覧・ダウン
 
 書面による許可なく販売・商用利用することはできません。詳細: [LICENSE.md](../LICENSE.md)。
 Cascadia Mono フォントは SIL Open Font License 1.1 でライセンスされています（[legacy/fonts/OFL.txt](../legacy/fonts/OFL.txt)）。
+SyHost には小さなサプライズ用フォント「SyHost Craft」も入っています: Idrees Hassan の [Monocraft](https://github.com/IdreesInc/Monocraft) に
+Cascadia Mono の罫線文字を加えたもので、これも SIL Open Font License 1.1 です（[詳細](../legacy/fonts/OFL-SyHostCraft.txt)）。
 
 Minecraft は Mojang Studios の商標です。SyHost は Mojang および Microsoft とは関係ありません。

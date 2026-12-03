@@ -34,7 +34,23 @@ sealed partial class App
         string[] parts = CmdSpaceRx.Split(line, 2);
         string cmd = Norm(parts[0]);
         string arg = parts.Length > 1 ? parts[1] : "";
-        if (Ps.In(cmd, "yardim", "help", "?")) { Mode = "help"; }
+        if (Ps.In(cmd, "yardim", "help", "?"))
+        {
+            // yardim <komut>: o komutun kullanımı ve açıklaması (Minecraft'taki /help gibi)
+            if (arg.Trim().Length > 0)
+            {
+                CmdDef d = Cmds.Find(CmdSpaceRx.Split(arg.Trim())[0]);
+                if (d != null) AddLog("panel", CmdUsageLine(d) + "  —  " + Lang.L(d.Desc));
+                else AddLog("warn", Lang.L("Böyle bir komut yok: '{0}'  (tüm komutlar: {1})", arg.Trim(), Cmd("komutlar")));
+            }
+            else Mode = "help";
+        }
+        else if (Ps.In(cmd, "komutlar", "commands")) { Mode = "komutlar"; CmdPage = 0; }
+        else if (Ps.In(cmd, "guncelle", "update"))
+        {
+            if (S != null && S.Running) AddLog("warn", Lang.L("Güncellemek için önce sunucuyu durdur: {0}", Cmd("durdur")));
+            else { var srv = Cur; GoHome(); StartUpdate(srv); }
+        }
         else if (Ps.In(cmd, "baslat", "start")) { StartServer(); }
         else if (Ps.In(cmd, "durdur", "stop")) { if (AutoRestartAt != null) { AutoRestartAt = null; AddLog("ok", Lang.L("Otomatik yeniden başlatma iptal edildi.")); } else StopServer(null); }
         else if (Ps.In(cmd, "yeniden", "restart")) { AddLog("panel", Lang.L("Yeniden başlatılıyor...")); StopServer("restart"); }
@@ -111,6 +127,17 @@ sealed partial class App
         }
         else if (Ps.In(cmd, "menu", "kapat", "close")) { BeginShutdown("home"); }
         else if (Ps.In(cmd, "cikis", "exit", "quit")) { BeginShutdown("quit"); }
+        else if (Cmds.Expand(cmd, arg, Players.ToList(), Cur?.loader, out string warn) is string[] qol)
+        {
+            // Kısa komutlar (gunduz, iyilestir...): oyunun kendi komutlarına çevrilip sunucuya gider
+            if (warn != null) AddLog("warn", Lang.L(warn, Cmds.Find(cmd).Name(Lang.Code)));
+            else if (S != null && S.Running)
+            {
+                ReplyUntil = Now().AddSeconds(2);
+                foreach (string q in qol) { AddLog("cmd", q); S.Send(q); }
+            }
+            else AddLog("warn", Lang.L("Sunucu kapalı."));
+        }
         else
         {
             if (S != null && S.Running) { AddLog("cmd", line); ReplyUntil = Now().AddSeconds(2); S.Send(line.TrimStart('/')); }
@@ -147,41 +174,35 @@ sealed partial class App
         return i >= 0 && i < PackKeys.Length ? PackKeys[i] : null;
     }
 
+    // Tab: seçili öneriyle tamamla. Art arda Tab, birden fazla öneri varken sıradakine geçer (Minecraft'taki gibi).
     private partial void CompleteInput()
     {
-        string txt = InputText;
-        if (!CmdHasSpaceRx.IsMatch(txt))
+        if (TabBase != null && InputText == TabLast)
         {
-            // String.StartsWith(string): .NET'te de PowerShell'de de bilgisayarın kültürüyle karşılaştırır
-            string n = Norm(txt);
-            var hits = new List<string>();
-            foreach (string b in Builtins) if (b.StartsWith(n, StringComparison.CurrentCulture)) hits.Add(b);
-            if (hits.Count == 1) InputText = hits[0] + " ";
-            else if (hits.Count > 1) AddLog("panel", Lang.L("Seçenekler: ") + string.Join(", ", hits));
-            return;
+            CmdSuggest b = CurSuggest(TabBase);
+            if (b != null && b.Items.Count > 1)
+            {
+                TabSel = (TabSel + 1) % b.Items.Count;
+                InputText = Cmds.Complete(TabBase, b, TabSel); TabLast = InputText;
+                return;
+            }
         }
-        string[] words = CmdSpaceRx.Split(txt);
-        string parts0 = words[0];
-        string first = Norm(parts0);
-        if (Ps.In(first, "paket", "pack"))
-        {
-            string last = words[words.Length - 1];
-            var hh = new List<string>();
-            foreach (string pk in PackKeys) if (pk.StartsWith(Norm(last), StringComparison.CurrentCulture)) hh.Add(pk);
-            if (hh.Count == 1) InputText = parts0 + " " + hh[0];
-            return;
-        }
-        if (Ps.In(first, PlayerCmds))
-        {
-            string last = words[words.Length - 1];
-            var hh = new List<string>();
-            foreach (string pl in Players) if (pl.StartsWith(last, StringComparison.OrdinalIgnoreCase)) hh.Add(pl);
-            if (hh.Count == 1) InputText = txt.Substring(0, txt.Length - last.Length) + hh[0] + " ";
-        }
+        CmdSuggest s = CurSuggest(InputText);
+        if (s == null || s.Items.Count == 0) return;
+        int sel = Math.Min(SugSel, s.Items.Count - 1);
+        TabBase = InputText; TabSel = sel;
+        InputText = Cmds.Complete(InputText, s, sel); TabLast = InputText;
+        SugSel = 0;
     }
 
     // ---------- Tuşlar ----------
     private partial void HandleKey(ConsoleKeyInfo k)
+    {
+        HandleKeyCore(k);
+        KonamiCheck(k);
+    }
+
+    void HandleKeyCore(ConsoleKeyInfo k)
     {
         Dirty = true;
         bool ctrl = (k.Modifiers & ConsoleModifiers.Control) != 0;
@@ -231,6 +252,15 @@ sealed partial class App
                 case ConsoleKey.F3: Mode = "log"; return;
             }
         }
+        if (Mode == "komutlar")
+        {
+            switch (k.Key)
+            {
+                case ConsoleKey.LeftArrow: case ConsoleKey.PageUp: CmdPage = Math.Max(0, CmdPage - 1); return;
+                case ConsoleKey.RightArrow: case ConsoleKey.PageDown: CmdPage++; return;
+                case ConsoleKey.Escape: Mode = "log"; return;
+            }
+        }
         if (UiMode == "kucuk" && (k.Key == ConsoleKey.F1 || k.Key == ConsoleKey.F3)) SetUiMode("buyuk");
         switch (k.Key)
         {
@@ -245,6 +275,7 @@ sealed partial class App
             case ConsoleKey.End: Scroll = 0; return;
             case ConsoleKey.Home: Scroll = Math.Max(0, Log.Count - 5); return;
             case ConsoleKey.UpArrow:
+                if (MoveSuggest(-1)) return;
                 if (History.Count > 0)
                 {
                     if (HistIdx < 0) HistIdx = History.Count - 1; else if (HistIdx > 0) HistIdx--;
@@ -252,6 +283,7 @@ sealed partial class App
                 }
                 return;
             case ConsoleKey.DownArrow:
+                if (MoveSuggest(1)) return;
                 if (HistIdx >= 0)
                 {
                     if (HistIdx < History.Count - 1) { HistIdx++; InputText = History[HistIdx]; }
@@ -266,8 +298,9 @@ sealed partial class App
                 RunCommand(t);
                 return;
             }
-            case ConsoleKey.Escape: if (Mode != "log") Mode = "log"; else InputText = ""; return;
+            case ConsoleKey.Escape: if (Mode != "log") Mode = "log"; else { InputText = ""; SugSel = 0; TabBase = null; } return;
             case ConsoleKey.Backspace:
+                SugSel = 0; TabBase = null;
                 if (InputText.Length > 0)
                 {
                     // Ctrl+Backspace: son kelimeyi sil
@@ -276,12 +309,13 @@ sealed partial class App
                 }
                 return;
         }
-        if (ctrl && k.Key == ConsoleKey.C) { InputText = ""; return; }
+        if (ctrl && k.Key == ConsoleKey.C) { InputText = ""; SugSel = 0; TabBase = null; return; }
         if (ctrl && k.Key == ConsoleKey.L) { Log.Clear(); Scroll = 0; return; }
         if (k.KeyChar >= 32)
         {
-            if (Mode == "help") Mode = "log";
+            if (Mode == "help" || Mode == "komutlar") Mode = "log";
             if (InputText.Length < 240) InputText += k.KeyChar;
+            SugSel = 0; TabBase = null;
         }
     }
 }

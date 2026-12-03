@@ -165,14 +165,24 @@ sealed partial class App
             hd + Lang.L("6) Diğer") + R,
             d + "   " + Lang.L("{0} dünyayı yedekler (zaten 3 saatte bir kendiliğinden)   F5 tüm teknik kayıtları gösterir", k + Cmd("yedek") + R + d) + R,
             d + "   " + Lang.L("{0} isim yönetici yapar, {1} isim yöneticiliği geri alır.", k + "op" + R + d, k + "unop" + R + d) + R,
+            d + "   " + Lang.L("Kısa komutlar: {0} (oyuncu yazmazsan herkese)", k + HelpQol() + R + d) + R,
             d + "   " + Lang.L("Oyun komutlarını direkt yaz: kick isim  say mesaj  time set day") + R,
+            d + "   " + Lang.L("Mod paketinin yeni sürümü için: {0}", k + Cmd("guncelle") + R + d) + R,
             "",
-            c.dim + "  " + Lang.L("Tüm komutlar: {0}", string.Join(" ", Builtins)) + R,
+            c.dim + "  " + Lang.L("Tab komutu tamamlar, ↑ ↓ öneriyi seçer. Tüm komutlar ve açıklamaları: {0}", c.brass + Cmd("komutlar") + c.dim) + R,
         };
         var rows = new List<string>();
         foreach (string i in items) { if (rows.Count < H) rows.Add("  " + i); }
         while (rows.Count < H) rows.Add("");
         return rows;
+    }
+
+    // Yardımdaki kısa komutlar: ilk sekizi, seçili dilin adlarıyla
+    string HelpQol()
+    {
+        var names = new List<string>();
+        foreach (CmdDef d in Cmds.All) if (d.Group == "kisa" && names.Count < 8) names.Add(d.Name(Lang.Code));
+        return string.Join(" ", names);
     }
 
     // ---------- Render-Packs (1592-1624) ----------
@@ -330,6 +340,7 @@ sealed partial class App
         string label;
         if (Ps.Eq(Mode, "help")) label = Lang.L("YARDIM");
         else if (Ps.Eq(Mode, "paket")) label = Lang.L("PAKETLER");
+        else if (Ps.Eq(Mode, "komutlar")) label = Lang.L("KOMUTLAR");
         else if (Ps.Eq(Mode, "kapat")) label = Lang.L("KAPAT");
         else if (Ps.Eq(Mode, "closing")) label = Lang.L("KAPATILIYOR");
         else label = Detail ? Lang.L("KONSOL · detaylı") : Lang.L("KONSOL · sade (önemli olaylar)");
@@ -339,6 +350,7 @@ sealed partial class App
         List<string> body;
         if (Ps.Eq(Mode, "help")) body = RenderHelp(W, bodyH);
         else if (Ps.Eq(Mode, "paket")) body = RenderPacks(W, bodyH);
+        else if (Ps.Eq(Mode, "komutlar")) body = RenderCommands(W, bodyH);
         else if (Ps.Eq(Mode, "kapat")) body = RenderConfirm(W, bodyH);
         else if (Ps.Eq(Mode, "closing")) body = RenderClosing(W, bodyH);
         else body = RenderLog(W, bodyH);

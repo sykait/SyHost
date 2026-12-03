@@ -22,6 +22,11 @@ static partial class Fonts
         ("CascadiaMono-Bold.ttf", "Cascadia Mono Bold (TrueType)"),
     };
 
+    // Konami kodu sürprizi: Minecraft'a benzeyen yazı tipi (Monocraft + Cascadia Mono'nun çizgileri; OFL 1.1).
+    // İlk kez açılınca yalnızca bu kullanıcıya kurulur; kaldırırken diğerleriyle birlikte silinir.
+    public const string CraftFace = "SyHost Craft";
+    static readonly (string File, string Value) Craft = ("SyHostCraft-Regular.ttf", "SyHost Craft Regular (TrueType)");
+
     static string UserFontDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\Windows\Fonts");
     static string OurFile(string f) => Path.Combine(UserFontDir, "SyHost-" + f);
 
@@ -43,7 +48,25 @@ static partial class Fonts
     }
 
     /// <summary>SyHost'un kendi kurduğu kullanıcı yazı tipi duruyor mu?</summary>
-    public static bool InstalledBySyHost() => File.Exists(OurFile(Files[0].File));
+    public static bool InstalledBySyHost() => File.Exists(OurFile(Files[0].File)) || File.Exists(OurFile(Craft.File));
+
+    /// <summary>Sürpriz yazı tipini (yoksa) bu kullanıcıya kur. Hazırsa true.</summary>
+    public static bool EnsureCraft()
+    {
+        try
+        {
+            string path = OurFile(Craft.File);
+            byte[] b = App.Asset("fonts\\" + Craft.File);
+            if (b == null) return false;
+            Directory.CreateDirectory(UserFontDir);
+            if (!File.Exists(path) || new FileInfo(path).Length != b.Length) File.WriteAllBytes(path, b);
+            using (var k = Registry.CurrentUser.CreateSubKey(RegPath)) k.SetValue(Craft.Value, path, RegistryValueKind.String);
+            AddFontResourceW(path);
+            Broadcast();
+            return true;
+        }
+        catch { return false; }
+    }
 
     /// <summary>Yazı tipini yalnızca bu kullanıcıya kur (yönetici izni gerekmez).</summary>
     public static bool InstallPerUser()
@@ -74,7 +97,7 @@ static partial class Fonts
         try
         {
             using var k = Registry.CurrentUser.OpenSubKey(RegPath, true);
-            foreach (var (file, value) in Files)
+            foreach (var (file, value) in Files.Append(Craft))
             {
                 string path = OurFile(file);
                 for (int i = 0; i < 8 && RemoveFontResourceW(path); i++) { }
@@ -85,7 +108,7 @@ static partial class Fonts
                 catch { ok = false; }
             }
             Broadcast();
-            foreach (var (file, _) in Files)
+            foreach (var (file, _) in Files.Append(Craft))
             {
                 string path = OurFile(file);
                 for (int i = 0; i < 10 && File.Exists(path); i++) { try { File.Delete(path); } catch { Thread.Sleep(300); } }
