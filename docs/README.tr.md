@@ -76,8 +76,8 @@ arkadaşların internetten bağlansın, yedeklerin kendiliğinden alınsın. Hep
 
 | Sürüm | Dosya | Kimin için |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.0.0.exe`** | **Herkes için (önerilen).** C# ile yazılmış yeni sürüm. |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.0.0.exe` | Aynı uygulamanın eski PowerShell sürümü (Windows'la birlikte gelen PowerShell'de çalışır). Betikleri okuyabilmek isteyenler için. |
+| **SyHost Modern (C#)** | **`SyHost-1.0.1.exe`** | **Herkes için (önerilen).** C# ile yazılmış yeni sürüm. |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.0.1.exe` | Aynı uygulamanın eski PowerShell sürümü (Windows'la birlikte gelen PowerShell'de çalışır). Betikleri okuyabilmek isteyenler için. |
 
 SyHost Modern ve SyHost Legacy aynı görünür ve aynı çalışır; ekrandaki sürüm satırında yalnızca `C#` ya da `Terminal` yazar. İkisi de
 aynı klasörde aynı dosyaları kullanır, istersen sonra öbürüne geçebilirsin. Her biri tek bir dosyadır, başka hiçbir
@@ -415,7 +415,7 @@ SyHost henüz dijital olarak imzalı değil; bu yüzden SmartScreen ilk açılı
 görmediği bir dosyaya karşı fazladan temkinli olabilir. Seninki SyHost'u işaretlerse:
 
 1. Dosyanın gerçek olduğunu denetle: SHA-256 değeri sürüm notlarının sonundakiyle aynı olmalı
-   (PowerShell'de: `Get-FileHash .\SyHost-1.0.0.exe`).
+   (PowerShell'de: `Get-FileHash .\SyHost-1.0.1.exe`).
 2. Üreticisine yanlış tespit olarak bildir. Microsoft Defender için:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission) ("yanlış algılandı").
 3. Başkaları da bilsin diye GitHub'da bir issue aç.
@@ -453,7 +453,7 @@ NeoForge, Forge ve Fabric için Modrinth `.mrpack` paketleri. Paketin istediği 
 yoksa indirilir.
 
 **Hangi sürümü indirmeliyim?**
-SyHost Modern'i, yani `SyHost-1.0.0.exe`'yi. SyHost Legacy (Terminal), PowerShell betiklerini okumayı sevenler için aynı uygulamadır.
+SyHost Modern'i, yani `SyHost-1.0.1.exe`'yi. SyHost Legacy (Terminal), PowerShell betiklerini okumayı sevenler için aynı uygulamadır.
 
 **Mac ya da Linux?**
 Yalnızca Windows 10 ve 11.

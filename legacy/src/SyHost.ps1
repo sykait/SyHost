@@ -27,7 +27,7 @@ $AppRoot = [IO.Path]::GetFullPath($Root)
 if ($LaunchedByEnv) { try { Set-Location -LiteralPath $AppRoot; [Environment]::CurrentDirectory = $AppRoot } catch {} }
 # Testlerde pencere adı (ve tek kopya kilidi) değişebilir: açık olan gerçek SyHost'a dokunulmaz
 $Title   = if ($env:SYHOST_TEST_TITLE) { $env:SYHOST_TEST_TITLE } else { 'SyHost' }
-$Version = '1.0.0'
+$Version = '1.0.1'
 $VersionText = $Version
 $Edition = 'Terminal'
 # SyHost.exe (başlatıcı): kısayollar onu açar, kurulum onu kopyalar
