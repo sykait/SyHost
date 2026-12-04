@@ -76,8 +76,8 @@ arkadaşların internetten bağlansın, yedeklerin kendiliğinden alınsın. Hep
 
 | Sürüm | Dosya | Kimin için |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.1.0.exe`** | **Herkes için (önerilen).** C# ile yazılmış yeni sürüm. |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.0.exe` | Aynı uygulamanın eski PowerShell sürümü (Windows'la birlikte gelen PowerShell'de çalışır). Betikleri okuyabilmek isteyenler için. |
+| **SyHost Modern (C#)** | **`SyHost-1.1.1.exe`** | **Herkes için (önerilen).** C# ile yazılmış yeni sürüm. |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.1.exe` | Aynı uygulamanın eski PowerShell sürümü (Windows'la birlikte gelen PowerShell'de çalışır). Betikleri okuyabilmek isteyenler için. |
 
 SyHost Modern ve SyHost Legacy aynı görünür ve aynı çalışır; ekrandaki sürüm satırında yalnızca `C#` ya da `Terminal` yazar. İkisi de
 aynı klasörde aynı dosyaları kullanır, istersen sonra öbürüne geçebilirsin. Her biri tek bir dosyadır, başka hiçbir
@@ -181,6 +181,22 @@ dosya göndermene ya da kopyalamana gerek yok; Java'yı, mod yükleyiciyi ve mod
 
 NeoForge, Forge ve Fabric paketleri desteklenir. Quilt paketleri henüz desteklenmiyor.
 
+### Sunucu profili
+
+Sunucu ekranında **F7**'ye (ya da ana menüde sunucu seçiliyken **P**'ye) bas: sunucunun Minecraft'ın sunucu
+listesinde nasıl görüneceğini ve nasıl oynanacağını değiştir. Canlı önizleme, listedeki satırı arkadaşlarının göreceği
+gibi gösterir.
+
+- **Açıklama (MOTD):** Minecraft renkleriyle, kalın ve italik, iki satır. Yazıyı yaz; ← → renk seçer, F5 kalın,
+  F6 italik, F8 bütün satırı boyar. Ya da bir **hazır açıklamayla** başla.
+- **Simge:** herhangi bir resim seç (png, jpg); SyHost onu ortadan kırpıp 64x64 yapar.
+- **Online mod:** kapatırsan orijinal Minecraft'ı olmayan arkadaşların da girebilir. O zaman herkes istediği isimle
+  girebilir; bu yüzden **beyaz listeyi** açman önerilir, isimleri aynı yerden ekleyip çıkarabilirsin.
+- **Maks. oyuncu, zorluk, oyun modu, PvP, görüş mesafesi.**
+
+Listedeki ad (örneğin "create") her oyuncunun kendi Minecraft'ında yazdığı addır; sunucudan değiştirilemez.
+Değişiklikler ekrandan çıkınca kaydedilir. Sunucu açıksa SyHost şimdi yeniden başlatmak isteyip istemediğini sorar.
+
 ### Mod paketini güncelleme
 
 Ana menüde sunucuyu seçip **G**'ye bas ya da sunucu kapalıyken sunucu ekranında `guncelle` yaz. SyHost,
@@ -263,6 +279,7 @@ bir komutu anlatır.
 | `op <isim>` · `unop <isim>` | Oyuncuyu yönetici (OP) yap ya da yöneticiliğini geri al |
 | `guncelle` | Mod paketinin yeni sürümünü ara ve kur (sunucu kapalıyken) |
 | `komutlar` · `yardim <komut>` | Tüm komutlar açıklamalarıyla / bir komutun açıklaması |
+| `profil` | Açıklama, simge, online mod, beyaz liste ve oyun ayarları (F7 gibi) |
 | `menu` · `cikis` | Ana menüye dön / SyHost'u kapat (sunucu güvenle kapanır) |
 
 **Kısa komutlar** Minecraft'ın kendi komutlarını gönderir, sunucuya bir şey kurulmaz. Oyuncu yazmazsan oyundaki tek
@@ -453,7 +470,7 @@ SyHost henüz dijital olarak imzalı değil; bu yüzden SmartScreen ilk açılı
 görmediği bir dosyaya karşı fazladan temkinli olabilir. Seninki SyHost'u işaretlerse:
 
 1. Dosyanın gerçek olduğunu denetle: SHA-256 değeri sürüm notlarının sonundakiyle aynı olmalı
-   (PowerShell'de: `Get-FileHash .\SyHost-1.1.0.exe`).
+   (PowerShell'de: `Get-FileHash .\SyHost-1.1.1.exe`).
 2. Üreticisine yanlış tespit olarak bildir. Microsoft Defender için:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission) ("yanlış algılandı").
 3. Başkaları da bilsin diye GitHub'da bir issue aç.
@@ -491,7 +508,7 @@ NeoForge, Forge ve Fabric için Modrinth `.mrpack` paketleri. Paketin istediği 
 yoksa indirilir.
 
 **Hangi sürümü indirmeliyim?**
-SyHost Modern'i, yani `SyHost-1.1.0.exe`'yi. SyHost Legacy (Terminal), PowerShell betiklerini okumayı sevenler için aynı uygulamadır.
+SyHost Modern'i, yani `SyHost-1.1.1.exe`'yi. SyHost Legacy (Terminal), PowerShell betiklerini okumayı sevenler için aynı uygulamadır.
 
 **Mac ya da Linux?**
 Yalnızca Windows 10 ve 11.

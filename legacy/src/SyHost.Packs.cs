@@ -92,7 +92,7 @@ namespace SyHost
         static readonly string[] ReplaceTop = { "libraries", "versions", ".fabric" };
 
         /// <summary>Uygulamanın sürümü: Modrinth isteklerinin User-Agent'ında (Modrinth bunu istiyor).</summary>
-        public static string AppVersion = "1.1.0";
+        public static string AppVersion = "1.1.1";
 
         // ---------- Adım adları (iki sürüm de aynı listeyi çevirerek gösterir) ----------
         public static string[] PostStepKeys(string mode, bool world, bool extras)

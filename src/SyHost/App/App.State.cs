@@ -185,8 +185,8 @@ sealed partial class App
     Dictionary<string, (string Label, string C1, string C2)> Badge;
     /// <summary>Konsoldaki rozet sütununun genişliği: dilin en geniş rozeti, en az 6 (Japonca 8).</summary>
     int BadgeW = 6;
-    static readonly string[] BuiltinsTr = { "yardim", "baslat", "durdur", "yeniden", "paket", "yedek", "oyuncular", "adres", "kopyala", "gizle", "kucuk", "buyuk", "ustte", "detay", "sade", "temizle", "klasor", "zorla", "menu", "cikis", "op", "unop", "komutlar", "guncelle" };
-    static readonly string[] BuiltinsEn = { "help", "start", "stop", "restart", "pack", "backup", "players", "address", "copy", "hide", "mini", "full", "pin", "detail", "simple", "clear", "folder", "force", "menu", "exit", "op", "unop", "commands", "update" };
+    static readonly string[] BuiltinsTr = { "yardim", "baslat", "durdur", "yeniden", "paket", "yedek", "oyuncular", "adres", "kopyala", "gizle", "kucuk", "buyuk", "ustte", "detay", "sade", "temizle", "klasor", "zorla", "menu", "cikis", "op", "unop", "komutlar", "guncelle", "profil" };
+    static readonly string[] BuiltinsEn = { "help", "start", "stop", "restart", "pack", "backup", "players", "address", "copy", "hide", "mini", "full", "pin", "detail", "simple", "clear", "folder", "force", "menu", "exit", "op", "unop", "commands", "update", "profile" };
     string[] Builtins;
     static readonly string[] PlayerCmds = { "op", "unop", "deop","kick", "ban", "pardon", "tp", "msg", "tell", "gamemode", "give", "kill", "whitelist" };
     static readonly string[] MiniKinds = { "join", "leave", "chat", "panel", "ok", "error", "cmd" };

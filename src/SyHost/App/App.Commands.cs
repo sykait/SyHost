@@ -46,6 +46,7 @@ sealed partial class App
             else Mode = "help";
         }
         else if (Ps.In(cmd, "komutlar", "commands")) { Mode = "komutlar"; CmdPage = 0; }
+        else if (Ps.In(cmd, "profil", "profile")) { OpenProfile(Cur, "server"); }
         else if (Ps.In(cmd, "guncelle", "update"))
         {
             if (S != null && S.Running) AddLog("warn", Lang.L("Güncellemek için önce sunucuyu durdur: {0}", Cmd("durdur")));
@@ -216,6 +217,7 @@ sealed partial class App
             case "firstrun": HandleFirstRunKey(k, ctrl); return;
             case "settings": HandleSettingsKey(k, ctrl); return;
             case "uninstall": HandleUninstallKey(k, ctrl); return;
+            case "profile": HandleProfileKey(k, ctrl); return;
         }
         // --- sunucu ekranı ---
         if (Mode == "closing") return;
@@ -270,6 +272,7 @@ sealed partial class App
             case ConsoleKey.F4: ToggleUiMode(); return;
             case ConsoleKey.F5: if (Allow("F5", 400)) RunCommand(Detail ? "simple" : "detail"); return;
             case ConsoleKey.F6: if (Allow("F6")) RunCommand("pin"); return;
+            case ConsoleKey.F7: if (Allow("F7", 600)) OpenProfile(Cur, "server"); return;
             case ConsoleKey.PageUp: Scroll = Math.Min(Log.Count - 1, Scroll + 10); return;
             case ConsoleKey.PageDown: Scroll = Math.Max(0, Scroll - 10); return;
             case ConsoleKey.End: Scroll = 0; return;

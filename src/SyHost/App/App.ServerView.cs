@@ -68,7 +68,7 @@ sealed partial class App
             string[] info =
             {
                 Bo + c.brass + Up(Cur.ad) + R,
-                c.dim + Lang.L("{0} {1}  ·  {2} mod  ·  en fazla {3} oyuncu", ViewLoaderName(Cur.loader), Cur.mc, ModCount, MaxPlayers) + R,
+                c.dim + Lang.L("{0} {1}  ·  {2} mod  ·  en fazla {3} oyuncu", ViewLoaderName(Cur.loader), Cur.mc, ModCount, ShownMax) + R,
                 c.dark + Ps.Rep("─", 38) + R,
                 c.soft + Lang.L("Adres  ") + R + (HasFriendAddr ? Bo + c.cyan + FriendAddr : c.dim + Lang.L("dış adres yok")) + R,
                 c.soft + Lang.L("Yerel  ") + R + c.dim + Lang.L("localhost  (bu bilgisayardan giriş)") + R,
@@ -85,7 +85,7 @@ sealed partial class App
         string[] left =
         {
             look.Col + Bo + dot + " " + look.Text + R + "     " + c.dim + Lang.L("süre ") + R + c.text + up + R,
-            c.soft + Lang.L("Oyuncular ") + R + Bo + c.text + Players.Count + "/" + MaxPlayers + R + "   " + plist + R,
+            c.soft + Lang.L("Oyuncular ") + R + Bo + c.text + Players.Count + "/" + ShownMax + R + "   " + plist + R,
             c.soft + Lang.L("Paket     ") + R + Bo + ViewPackColor(ActivePack) + PackName(ActivePack) + R + "   " + c.dim + Lang.L("öncelik ") + R + c.text + ViewPrio(p.oncelik) + R + (RamPending ? "   " + c.yellow + Lang.L("! RAM için 'yeniden'") + R : ""),
         };
         int barW = Math.Max(8, rw - 40);
@@ -168,6 +168,7 @@ sealed partial class App
             d + "   " + Lang.L("Kısa komutlar: {0} (oyuncu yazmazsan herkese)", k + HelpQol() + R + d) + R,
             d + "   " + Lang.L("Oyun komutlarını direkt yaz: kick isim  say mesaj  time set day") + R,
             d + "   " + Lang.L("Mod paketinin yeni sürümü için: {0}", k + Cmd("guncelle") + R + d) + R,
+            d + "   " + Lang.L("F7 profil: açıklama, simge, online mod, beyaz liste ve oyun ayarları.") + R,
             "",
             c.dim + "  " + Lang.L("Tab komutu tamamlar, ↑ ↓ öneriyi seçer. Tüm komutlar ve açıklamaları: {0}", c.brass + Cmd("komutlar") + c.dim) + R,
         };
@@ -292,7 +293,7 @@ sealed partial class App
         rows.Add(left + Ps.Rep(" ", Math.Max(1, W - VLen(left) - VLen(right))) + right);
         rows.Add(c.dark + Ps.Rep("─", W) + R);
         string plist = Players.Count > 0 ? c.text + string.Join(", ", Players) : c.dim + Lang.L("kimse yok");
-        rows.Add(Bo + c.brass + Cur?.ad + R + c.dark + "  ·  " + R + c.soft + Lang.L("Oyuncu ") + R + Bo + c.text + Players.Count + "/" + MaxPlayers + "  " + R + plist + R);
+        rows.Add(Bo + c.brass + Cur?.ad + R + c.dark + "  ·  " + R + c.soft + Lang.L("Oyuncu ") + R + Bo + c.text + Players.Count + "/" + ShownMax + "  " + R + plist + R);
         int ramMax = running ? LoadedRamMax : p.ramMax;
         int barW = Math.Max(6, W - 22);
         rows.Add(c.soft + "RAM " + R + Bar(running ? (RamNow / 1073741824.0) / Math.Max(1, ramMax) : 0, barW) + c.text + (running ? Ps.F(" {0,4:0.0}/{1} GB", RamNow / 1073741824.0, ramMax) : "   -/" + ramMax + " GB") + R);
@@ -356,7 +357,7 @@ sealed partial class App
         else body = RenderLog(W, bodyH);
         foreach (string br2 in body) all.Add(br2);
         all.Add(c.dark + Ps.Rep("─", W) + R);
-        all.Add(" " + Key("F1", Lang.L("nasıl kullanılır")) + Key("F2", Lang.L("gizle")) + Key("F3", Lang.L("paket")) + Key("F4", Lang.L("küçük")) + Key("F5", Lang.L("detaylı konsol")) + c.dark + "│  " + R + Pill("200;30;45", "255;255;255", Lang.L("F10 KAPAT")));
+        all.Add(" " + Key("F1", Lang.L("nasıl kullanılır")) + Key("F2", Lang.L("gizle")) + Key("F3", Lang.L("paket")) + Key("F4", Lang.L("küçük")) + Key("F5", Lang.L("detaylı konsol")) + Key("F7", Lang.L("profil")) + c.dark + "│  " + R + Pill("200;30;45", "255;255;255", Lang.L("F10 KAPAT")));
         return all;
     }
 

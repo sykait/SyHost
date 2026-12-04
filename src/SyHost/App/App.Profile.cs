@@ -1,0 +1,342 @@
+// =====================================================================
+//  SyHost - sunucu profili ekranı (açıklama, simge, oyun ayarları, beyaz liste)
+//  Mantık iki sürümde ortak: legacy\src\SyHost.Profile.cs (ProfileState, MotdDoc, ...).
+//  Terminal karşılığı: SyHost.ps1 Open-Profile, Render-Profile, Handle-ProfileKey, Exit-Profile.
+// =====================================================================
+namespace SyHost;
+
+sealed partial class App
+{
+    public ProfileState Prof;
+    public ServerEntry ProfSrv;
+    public int SrvMax;   // açık sunucunun server.properties'teki max-players (0: bilinmiyor)
+
+    int ShownMax => SrvMax > 0 ? SrvMax : MaxPlayers;
+
+    static readonly Dictionary<string, string> DiffName = new() { ["peaceful"] = "Barışçıl", ["easy"] = "Kolay", ["normal"] = "Normal", ["hard"] = "Zor" };
+    static readonly Dictionary<string, string> ModeName = new() { ["survival"] = "Hayatta kalma", ["creative"] = "Yaratıcı", ["adventure"] = "Macera" };
+
+    /// <summary>server.properties'teki max-players (yoksa 0).</summary>
+    static int ReadMaxPlayers(string dir)
+    {
+        try { var p = ServerProps.Read(Path.Combine(dir ?? "", "server.properties")); return p.TryGetValue("max-players", out string v) && int.TryParse(v.Trim(), out int n) ? n : 0; }
+        catch { return 0; }
+    }
+
+    void OpenProfile(ServerEntry srv, string ret)
+    {
+        if (srv == null) return;
+        if (UiMode == "kucuk") SetUiMode("buyuk");
+        ProfSrv = srv;
+        Prof = ProfileState.Load(srv.klasor, srv.ad);
+        Prof.Return = ret;
+        Screen = "profile";
+        ResetFrame();
+    }
+
+    bool ProfRunning => Prof != null && Prof.Return == "server" && S != null && S.Running;
+
+    void ProfNote(string kind, string msg) { Prof.NoteKind = kind; Prof.Note = msg; }
+
+    void ExitProfile()
+    {
+        var p = Prof;
+        bool saved;
+        if (TestMode) { p.SyncMotd(); saved = p.Changes.Count > 0; }
+        else
+        {
+            try { saved = p.Save(); }
+            catch (Exception ex) { ProfNote("error", Lang.L("Kaydedilemedi: {0}", ex.Message)); return; }
+        }
+        if (p.Return == "server") SrvMax = TestMode ? SrvMax : ReadMaxPlayers(Cur?.klasor);
+        if (p.Restart && ProfRunning) { p.Mode = "sor"; return; }
+        LeaveProfile(saved);
+    }
+
+    void LeaveProfile(bool saved)
+    {
+        var p = Prof;
+        if (p.Return == "server")
+        {
+            Screen = "server";
+            if (saved || p.Restart) AddLog("ok", Lang.L("Profil kaydedildi. Sunucu bir sonraki açılışta yeni hâliyle görünür."));
+        }
+        else
+        {
+            Screen = "home";
+            if (saved || p.Restart) ShowHomeMsg(Lang.L("{0} profili kaydedildi.", p.Name));
+        }
+        Prof = null;
+        ResetFrame();
+    }
+
+    void HandleProfileKey(ConsoleKeyInfo k, bool ctrl)
+    {
+        var p = Prof;
+        if (p == null) { Screen = "home"; return; }
+        if (p.Mode == "sor")
+        {
+            if (k.Key == ConsoleKey.Enter)
+            {
+                Screen = "server"; Prof = null; ResetFrame();
+                AddLog("panel", Lang.L("Yeniden başlatılıyor...")); StopServer("restart");
+            }
+            else if (k.Key == ConsoleKey.Escape) LeaveProfile(true);
+            return;
+        }
+        if (p.Mode == "wl") { HandleWhitelistKey(k); return; }
+        string f = p.FieldKey;
+        bool motd = f == "motd1" || f == "motd2";
+        int line = f == "motd2" ? 1 : 0;
+        switch (k.Key)
+        {
+            case ConsoleKey.UpArrow: p.Field = (p.Field + ProfileState.Fields.Length - 1) % ProfileState.Fields.Length; p.Note = null; return;
+            case ConsoleKey.DownArrow: p.Field = (p.Field + 1) % ProfileState.Fields.Length; p.Note = null; return;
+            case ConsoleKey.LeftArrow: case ConsoleKey.RightArrow:
+            {
+                int d = k.Key == ConsoleKey.LeftArrow ? -1 : 1;
+                if (f == "sablon")
+                {
+                    p.Template = p.Template < 0 ? (d > 0 ? 0 : Motd.TemplateCount - 1) : (p.Template + d + Motd.TemplateCount) % Motd.TemplateCount;
+                    p.Motd = Motd.Template(p.Template, p.Name, Lang.L("Arkadaşlar sunucusu"));
+                }
+                else p.Change(d);
+                return;
+            }
+            case ConsoleKey.Escape: case ConsoleKey.F7: ExitProfile(); return;
+            case ConsoleKey.Enter:
+                switch (f)
+                {
+                    case "motd1": p.Field = 1; return;
+                    case "motd2": p.Field = 2; return;
+                    case "simge": ProfPickIcon(); return;
+                    case "beyaz": p.Mode = "wl"; p.WlInput = ""; p.WlSel = 0; p.Note = null; return;
+                    case "sablon": return;
+                    default: p.Change(1); return;
+                }
+            case ConsoleKey.Delete:
+                if (motd) p.Motd.Clear(line);
+                else if (f == "simge") ProfDefaultIcon();
+                return;
+            case ConsoleKey.Backspace: if (motd) p.Motd.Back(line); return;
+            case ConsoleKey.F5: if (motd) p.Motd.B = !p.Motd.B; return;
+            case ConsoleKey.F6: if (motd) p.Motd.I = !p.Motd.I; return;
+            case ConsoleKey.F8: if (motd) p.Motd.Paint(line); return;
+        }
+        if (motd && k.KeyChar >= 32 && !ctrl) p.Motd.Type(line, k.KeyChar);
+    }
+
+    void ProfPickIcon()
+    {
+        var p = Prof;
+        if (TestMode) return;
+        string path = Native.PickFile(Lang.L("Simge için bir resim seç"), Lang.L("Resim (*.png;*.jpg;*.jpeg;*.gif;*.bmp)|*.png;*.jpg;*.jpeg;*.gif;*.bmp"));
+        ResetFrame();
+        if (string.IsNullOrEmpty(path)) return;
+        string dst = Path.Combine(p.Dir, "server-icon.png");
+        try { ServerIcon.Make(path, dst); }
+        catch (PackError e) { ProfNote("error", e.Arg == null ? Lang.L(e.Key) : Lang.L(e.Key, e.Arg)); return; }
+        catch (Exception e) { ProfNote("error", e.Message); return; }
+        p.HasIcon = true; p.IconPx = ServerIcon.Pixels16(dst); p.Restart = true;
+        ProfNote("ok", Lang.L("Simge hazır (64x64)."));
+        RefreshFolderLook();
+    }
+
+    void ProfDefaultIcon()
+    {
+        var p = Prof;
+        if (TestMode) return;
+        string dst = Path.Combine(p.Dir, "server-icon.png");
+        try { byte[] png = Asset("server-icon.png"); if (png != null) File.WriteAllBytes(dst, png); }
+        catch (Exception e) { ProfNote("error", e.Message); return; }
+        p.HasIcon = File.Exists(dst); p.IconPx = ServerIcon.Pixels16(dst); p.Restart = true;
+        ProfNote("ok", Lang.L("SyHost simgesine dönüldü."));
+    }
+
+    void HandleWhitelistKey(ConsoleKeyInfo k)
+    {
+        var p = Prof;
+        switch (k.Key)
+        {
+            case ConsoleKey.Escape: p.Mode = "liste"; p.Note = null; return;
+            case ConsoleKey.UpArrow: if (p.Wl.Count > 0) p.WlSel = (p.WlSel + p.Wl.Count - 1) % p.Wl.Count; return;
+            case ConsoleKey.DownArrow: if (p.Wl.Count > 0) p.WlSel = (p.WlSel + 1) % p.Wl.Count; return;
+            case ConsoleKey.Backspace: if (p.WlInput.Length > 0) p.WlInput = p.WlInput.Substring(0, p.WlInput.Length - 1); return;
+            case ConsoleKey.Delete:
+            {
+                if (p.Wl.Count == 0) return;
+                string who = p.Wl[Math.Min(p.WlSel, p.Wl.Count - 1)];
+                if (ProfRunning) { S.Send("whitelist remove " + who); AddLog("cmd", "whitelist remove " + who); }
+                else if (!TestMode) { try { WhiteList.Remove(p.Dir, who); } catch (Exception e) { ProfNote("error", e.Message); return; } }
+                p.Wl.RemoveAll(x => string.Equals(x, who, StringComparison.OrdinalIgnoreCase));
+                p.WlSel = Math.Max(0, Math.Min(p.WlSel, p.Wl.Count - 1));
+                ProfNote("ok", Lang.L("Listeden çıkarıldı: {0}", who));
+                return;
+            }
+            case ConsoleKey.Enter:
+            {
+                string who = p.WlInput.Trim();
+                if (who.Length == 0) return;
+                if (!WhiteList.ValidName(who)) { ProfNote("error", Lang.L("Geçersiz oyuncu adı: '{0}'", who)); return; }
+                if (p.Wl.Exists(x => string.Equals(x, who, StringComparison.OrdinalIgnoreCase))) { ProfNote("warn", Lang.L("{0} zaten listede.", who)); return; }
+                if (ProfRunning) { S.Send("whitelist add " + who); AddLog("cmd", "whitelist add " + who); }
+                else if (!TestMode)
+                {
+                    try { WhiteList.Add(p.Dir, who, p.Bool("online-mode", true)); }
+                    catch (PackError e) { ProfNote("error", e.Arg == null ? Lang.L(e.Key) : Lang.L(e.Key, e.Arg)); return; }
+                    catch (Exception e) { ProfNote("error", e.Message); return; }
+                    p.Wl = WhiteList.Names(p.Dir);
+                }
+                if (ProfRunning || TestMode) p.Wl.Add(who);
+                p.WlInput = "";
+                ProfNote("ok", Lang.L("Listeye eklendi: {0}", who));
+                return;
+            }
+        }
+        if (k.KeyChar >= 32 && p.WlInput.Length < 16) p.WlInput += k.KeyChar;
+    }
+
+    // ---------- Çizim ----------
+    string ProfOnOff(bool on) => on ? c.green + Bo + Up(Lang.L("açık")) + R : c.dim + Bo + Up(Lang.L("kapalı")) + R;
+
+    string ProfValue(string f, bool sel)
+    {
+        var p = Prof;
+        string arrows = sel ? c.dark + "   ‹ ›" + R : "";
+        switch (f)
+        {
+            case "motd1": case "motd2":
+            {
+                var ln = p.Motd.Lines[f == "motd2" ? 1 : 0];
+                string t = ln.Count > 0 ? Motd.Ansi(ln) : (sel ? "" : c.dark + Lang.L("(boş)") + R);
+                return t + (sel ? c.brass + "▌" + R : "");
+            }
+            case "sablon": return sel ? c.brass + Bo + "‹ " + (p.Template >= 0 ? (p.Template + 1).ToString() : "-") + "/" + Motd.TemplateCount + " ›" + R : c.dim + Lang.L("← → ile seç") + R;
+            case "simge": return (p.HasIcon ? c.text + Lang.L("var") : c.dim + Lang.L("yok")) + R + (sel ? c.dim + Lang.L("   Enter: resim seç · Del: SyHost simgesi") + R : "");
+            case "online":
+                return p.Bool("online-mode", true)
+                    ? c.green + Bo + Up(Lang.L("açık")) + R + c.dim + Lang.L("   sadece orijinal Minecraft") + R + arrows
+                    : c.yellow + Bo + Up(Lang.L("kapalı")) + R + c.yellow + Lang.L("   orijinal Minecraft'ı olmayanlar da girebilir") + R + arrows;
+            case "oyuncu": return c.text + p.Int("max-players", 20) + R + arrows;
+            case "beyaz": return ProfOnOff(p.Bool("white-list", false)) + c.dim + Lang.L("   {0} kişi", p.Wl.Count) + (sel ? Lang.L("   Enter: isimler") : "") + R + arrows;
+            case "zorluk": { string v = p.Get("difficulty", "easy").Trim().ToLowerInvariant(); return c.text + (DiffName.TryGetValue(v, out string n) ? Lang.L(n) : v) + R + arrows; }
+            case "mod": { string v = p.Get("gamemode", "survival").Trim().ToLowerInvariant(); return c.text + (ModeName.TryGetValue(v, out string n) ? Lang.L(n) : v) + R + arrows; }
+            case "pvp": return ProfOnOff(p.Bool("pvp", true)) + arrows;
+            case "gorus": return c.text + Lang.L("{0} chunk", p.Int("view-distance", 10)) + R + arrows;
+        }
+        return "";
+    }
+
+    static readonly string[] ProfLabels = { "Açıklama 1. satır", "Açıklama 2. satır", "Hazır açıklama", "Simge", "Online mod", "Maks. oyuncu", "Beyaz liste", "Zorluk", "Oyun modu", "PvP", "Görüş mesafesi" };
+
+    List<string> ProfHelp(string f)
+    {
+        var p = Prof;
+        var l = new List<string>();
+        switch (f)
+        {
+            case "motd1": case "motd2":
+                l.Add(Lang.L("Yaz: harf ekler · ← → renk · F5 kalın · F6 italik · F8 satırı boya · Del satırı sil"));
+                l.Add(Lang.L("Şu anki biçim: ") + Motd.ColorAnsi(p.Motd.Color) + "■ " + Lang.L(Motd.Names[p.Motd.Color + 1]) + R
+                    + (p.Motd.B ? c.text + Bo + Lang.L("  kalın") + R : "") + (p.Motd.I ? c.text + Lang.L("  italik") + R : ""));
+                break;
+            case "sablon": l.Add(Lang.L("← → ile hazır açıklamalardan birini seç; sonra satırları istediğin gibi değiştirebilirsin.")); break;
+            case "simge": l.Add(Lang.L("Bilgisayarından bir resim seç (png, jpg); SyHost onu ortadan kırpıp 64x64 yapar.")); break;
+            case "online":
+                l.Add(Lang.L("KAPALI: orijinal Minecraft'ı olmayan arkadaşların da girebilir (TLauncher gibi)."));
+                l.Add(Lang.L("Dikkat: o zaman herkes istediği isimle girebilir; beyaz listeyi açman önerilir."));
+                break;
+            case "oyuncu": l.Add(Lang.L("Aynı anda en fazla kaç kişi girebilir.")); break;
+            case "beyaz": l.Add(Lang.L("Açıksa sadece listedeki oyuncular girebilir. Enter ile isim ekle ya da çıkar.")); break;
+            case "zorluk": l.Add(Lang.L("Canavarların ne kadar zorlu olduğu.")); break;
+            case "mod": l.Add(Lang.L("Yeni giren oyuncuların oyun modu.")); break;
+            case "pvp": l.Add(Lang.L("Kapalıysa oyuncular birbirine zarar veremez.")); break;
+            case "gorus": l.Add(Lang.L("Oyuncuların ne kadar uzağı görebileceği. Yüksek değer bilgisayarı yorar.")); break;
+        }
+        return l;
+    }
+
+    List<string> RenderProfile(int W, int H)
+    {
+        var rows = new List<string>();
+        var p = Prof;
+        if (p == null) { while (rows.Count < H) rows.Add(""); return rows; }
+        bool online = p.Bool("online-mode", true);
+        rows.Add("");
+        rows.Add("  " + Bo + c.brass + Lang.L("SUNUCU PROFİLİ") + R + c.dim + "   " + p.Name + R);
+        rows.Add("");
+        rows.Add(Rule(Lang.L("MINECRAFT'TA BÖYLE GÖRÜNÜR"), W));
+        rows.Add("");
+        // Önizleme: soldaki simge, yanında Minecraft'ın sunucu listesindeki satırlar
+        string[] icon = ServerIcon.Rows(p.IconPx);
+        string right = c.soft + "0/" + p.Int("max-players", 20) + R + " " + c.green + "▂▄▆█" + R;
+        string[] text =
+        {
+            c.text + p.Name + R + c.dark + Lang.L("   ← bu adı her oyuncu kendi listesinde yazar") + R,
+            Motd.Ansi(p.Motd.Lines[0]),
+            Motd.Ansi(p.Motd.Lines[1]),
+            "",
+            online ? "" : c.yellow + "▲ " + Lang.L("Online mod kapalı: orijinal Minecraft'ı olmayanlar da girebilir.") + R,
+        };
+        int textW = Math.Max(20, Math.Min(90, W - 30));
+        for (int i = 0; i < 8; i++)
+        {
+            string t = i >= 1 && i <= 5 ? text[i - 1] : "";
+            string r = i == 1 ? right : "";
+            rows.Add("    " + icon[i] + "   " + PadV(t, textW) + "  " + r);
+        }
+        rows.Add("");
+        if (p.Mode == "wl")
+        {
+            rows.Add(Rule(Lang.L("BEYAZ LİSTE"), W, c.dim + " " + Lang.L("{0} kişi", p.Wl.Count) + " " + R));
+            rows.Add("");
+            rows.Add("  " + c.soft + Lang.L("Açıksa sadece bu oyuncular girebilir. Şu an: ") + R + ProfOnOff(p.Bool("white-list", false)));
+            rows.Add("");
+            if (p.Wl.Count == 0) rows.Add("   " + c.dim + Lang.L("Listede kimse yok.") + R);
+            int start = Math.Max(0, Math.Min(p.WlSel - 7, p.Wl.Count - 8));
+            for (int i = start; i < Math.Min(p.Wl.Count, start + 8); i++)
+                rows.Add("   " + (i == p.WlSel ? c.brass + Bo + "❯ " + c.text : "  " + c.soft) + p.Wl[i] + R);
+            rows.Add("");
+            rows.Add("  " + c.soft + Lang.L("Eklenecek isim: ") + R + c.brass + Bo + "❯ " + R + Bo + c.text + p.WlInput + R + c.brass + "▌" + R);
+            if (ProfRunning) rows.Add("  " + c.dim + Lang.L("Sunucu açık: değişiklik hemen geçerli olur.") + R);
+        }
+        else if (p.Mode == "sor")
+        {
+            rows.Add(Rule(Lang.L("KAYDEDİLDİ"), W));
+            rows.Add("");
+            rows.Add("  " + c.green + Bo + Lang.L("Profil kaydedildi.") + R);
+            rows.Add("  " + c.soft + Lang.L("Sunucu açık; yeni açıklama, simge ve ayarlar yeniden başlatınca görünür.") + R);
+            rows.Add("");
+            rows.Add("  " + Pill("240;240;240", "18;18;20", "Enter") + c.text + Lang.L(" Şimdi yeniden başlat   ") + R + Pill("50;50;56", "235;235;235", "Esc") + c.text + Lang.L(" Sonra") + R);
+        }
+        else
+        {
+            rows.Add(Rule(Lang.L("AYARLAR"), W));
+            rows.Add("");
+            for (int i = 0; i < ProfileState.Fields.Length; i++)
+            {
+                bool sel = i == p.Field;
+                string f = ProfileState.Fields[i];
+                string label = Lang.L(ProfLabels[i]);
+                string lc = f == "online" && !online ? c.yellow : sel ? Bo + c.text : c.soft;
+                rows.Add("  " + (sel ? c.brass + Bo + "❯ " : "  ") + R + lc + label + R + Ps.Rep(" ", Math.Max(1, 22 - VLen(label))) + ProfValue(f, sel));
+                if (i == 1 || i == 3 || i == 6) rows.Add("");
+            }
+            rows.Add("");
+            foreach (string l in ProfHelp(p.FieldKey)) foreach (string w in WordWrap(l, W - 6)) rows.Add("  " + c.dim + w + R);
+        }
+        if (!string.IsNullOrEmpty(p.Note))
+        {
+            rows.Add("");
+            string col = p.NoteKind == "error" ? c.red : p.NoteKind == "warn" ? c.yellow : c.green;
+            rows.Add("  " + col + "● " + p.Note + R);
+        }
+        while (rows.Count < H - 2) rows.Add("");
+        while (rows.Count > H - 2 && rows.Count > 0) rows.RemoveAt(rows.Count - 1);
+        rows.Add(c.dark + Ps.Rep("─", W) + R);
+        if (p.Mode == "wl") rows.Add(" " + Key(Lang.L("yaz"), Lang.L("isim")) + Key("Enter", Lang.L("ekle")) + Key("↑↓", Lang.L("seç")) + Key("Del", Lang.L("çıkar")) + Key("Esc", Lang.L("geri")));
+        else if (p.Mode == "sor") rows.Add(" " + Key("Enter", Lang.L("yeniden başlat")) + Key("Esc", Lang.L("sonra")));
+        else rows.Add(" " + Key("↑↓", Lang.L("seç")) + Key("← →", Lang.L("değiştir")) + Key("Enter", Lang.L("aç")) + Key("Esc", Lang.L("kaydet ve çık")));
+        return rows;
+    }
+}

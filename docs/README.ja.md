@@ -76,8 +76,8 @@ Modrinth の Modpack（`.mrpack`）を選ぶだけで、必要な Java、MOD ロ
 
 | 版 | ファイル | 対象 |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.1.0.exe`** | **すべての方へ（おすすめ）。** C# で書かれた新しい版です。 |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.0.exe` | 同じアプリの以前からある PowerShell 版（Windows に標準で入っている PowerShell で動きます）。スクリプトを読んでみたい方向けです。 |
+| **SyHost Modern (C#)** | **`SyHost-1.1.1.exe`** | **すべての方へ（おすすめ）。** C# で書かれた新しい版です。 |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.1.exe` | 同じアプリの以前からある PowerShell 版（Windows に標準で入っている PowerShell で動きます）。スクリプトを読んでみたい方向けです。 |
 
 SyHost Modern と SyHost Legacy は見た目も動きも同じで、違うのは画面のバージョン行に `C#` か `Terminal` と出ることだけです。
 同じフォルダーで同じファイルを使うので、あとから乗り換えることもできます。どちらもファイルはひとつだけで、
@@ -182,6 +182,21 @@ C:\Users\<ユーザー名>\SyHost\
 
 対応しているのは NeoForge・Forge・Fabric のパックです。Quilt のパックにはまだ対応していません。
 
+### サーバープロフィール
+
+サーバー画面で **F7**（またはメインメニューでサーバーを選んで **P**）を押すと、Minecraft のサーバー一覧での見た目と
+遊び方を変更できます。ライブプレビューで、フレンドから見える一覧の表示を確認できます。
+
+- **説明 (MOTD):** Minecraft の色・太字・斜体を使った 2 行。文字を入力し、← → で色、F5 太字、F6 斜体、F8 で行全体を
+  塗ります。**テンプレート** から始めることもできます。
+- **アイコン:** 好きな画像 (png, jpg) を選ぶと、SyHost が中央を切り抜いて 64x64 にします。
+- **オンラインモード:** オフにすると、正規版 Minecraft を持っていないフレンドも参加できます。その場合だれでも好きな
+  名前で参加できるので、**ホワイトリスト** をオンにするのがおすすめです。名前はその場で追加・削除できます。
+- **最大プレイヤー数、難易度、ゲームモード、PvP、描画距離。**
+
+一覧の名前（例: "create"）は各プレイヤーが自分の Minecraft で付けるもので、サーバーからは変更できません。
+変更は画面を出るときに保存されます。サーバーが稼働中なら、今すぐ再起動するか SyHost が確認します。
+
 ### モッドパックの更新
 
 メインメニューでサーバーを選んで **U** を押すか、サーバー停止中にサーバー画面で `update` と入力します。SyHost は
@@ -265,6 +280,7 @@ SyHost 1.0 でインストールしたサーバーにはまだパック情報が
 | `op <名前>` · `unop <名前>` | プレイヤーを管理者（OP）にする／外す |
 | `update` | モッドパックの新しいバージョンを探してインストール（サーバー停止中） |
 | `commands` · `help <コマンド>` | すべてのコマンドと説明 / 1 つのコマンドの説明 |
+| `profile` | 説明、アイコン、オンラインモード、ホワイトリスト、ゲーム設定（F7 と同じ） |
 | `menu` · `exit` | メインメニューへ / SyHost を終了（サーバーは安全に停止します） |
 
 **ショートカット** は Minecraft 自身のコマンドを送るだけで、サーバーには何もインストールしません。プレイヤーを省くと、
@@ -460,7 +476,7 @@ SyHost にはまだコード署名がないため、初回は SmartScreen が警
 ファイルとして慎重に扱うこともあります。SyHost が検出された場合は:
 
 1. 本物のファイルか確認してください。SHA-256 がリリースノートの最後の値と一致する必要があります
-   （PowerShell で `Get-FileHash .\SyHost-1.1.0.exe`）。
+   （PowerShell で `Get-FileHash .\SyHost-1.1.1.exe`）。
 2. 誤検出としてメーカーに報告してください。Microsoft Defender の場合:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission)（「誤って検出された」）。
 3. ほかの人にも分かるよう、GitHub に issue を立ててください。
@@ -498,7 +514,7 @@ NeoForge・Forge・Fabric 用の Modrinth `.mrpack` パックです。パック�
 ダウンロードします。
 
 **どちらの版をダウンロードすればいい？**
-SyHost Modern の `SyHost-1.1.0.exe` です。SyHost Legacy (Terminal) は PowerShell スクリプトを読んでみたい方のための、同じアプリです。
+SyHost Modern の `SyHost-1.1.1.exe` です。SyHost Legacy (Terminal) は PowerShell スクリプトを読んでみたい方のための、同じアプリです。
 
 **Mac / Linux は？**
 Windows 10 / 11 専用です。

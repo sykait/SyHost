@@ -27,7 +27,7 @@ $AppRoot = [IO.Path]::GetFullPath($Root)
 if ($LaunchedByEnv) { try { Set-Location -LiteralPath $AppRoot; [Environment]::CurrentDirectory = $AppRoot } catch {} }
 # Testlerde pencere adı (ve tek kopya kilidi) değişebilir: açık olan gerçek SyHost'a dokunulmaz
 $Title   = if ($env:SYHOST_TEST_TITLE) { $env:SYHOST_TEST_TITLE } else { 'SyHost' }
-$Version = '1.1.0'
+$Version = '1.1.1'
 $VersionText = $Version
 $Edition = 'Terminal'
 # SyHost.exe (başlatıcı): kısayollar onu açar, kurulum onu kopyalar
@@ -860,6 +860,7 @@ function Enter-Server($srv) {
     $script:PackSel = [Array]::IndexOf($PackKeys, $ActivePack)
     $script:ExpectedStart = if ($srv.sonBaslatmaSn) { [Math]::Max(10, [int]$srv.sonBaslatmaSn) } else { 45 }
     $script:ModCount = Get-ModCount $srv.klasor
+    $script:SrvMax = Read-MaxPlayers $srv.klasor
     $script:Status = 'KAPALI'; $script:WasRunning = $false; $script:Players.Clear(); $script:LastBackup = Get-Date
     $script:AutoRestartAt = $null; $script:StopSentAt = $null; $script:RamNow = 0; $script:CpuNow = 0; $script:Detail = $false
     $CrashTimes.Clear()
@@ -1032,9 +1033,291 @@ function Check-Install {
     $Wiz.Step = 'bitti'
 }
 
+
+# ---------- Sunucu profili ekranı (C#: App.Profile.cs) ----------
+# Mantık iki sürümde ortak: SyHost.Profile.cs ([SyHost.ProfileState], [SyHost.MotdDoc], ...)
+$Prof = $null; $ProfSrv = $null; $SrvMax = 0
+function ShownMax { if ($SrvMax -gt 0) { $SrvMax } else { $MaxPlayers } }
+$DiffName = @{ peaceful = 'Barışçıl'; easy = 'Kolay'; normal = 'Normal'; hard = 'Zor' }
+$ModeName = @{ survival = 'Hayatta kalma'; creative = 'Yaratıcı'; adventure = 'Macera' }
+$ProfLabels = @('Açıklama 1. satır', 'Açıklama 2. satır', 'Hazır açıklama', 'Simge', 'Online mod', 'Maks. oyuncu', 'Beyaz liste', 'Zorluk', 'Oyun modu', 'PvP', 'Görüş mesafesi')
+function Read-MaxPlayers([string]$dir) {
+    try { $p = [SyHost.ServerProps]::Read([IO.Path]::Combine([string]$dir, 'server.properties')); $n = 0; if ($p.ContainsKey('max-players') -and [int]::TryParse($p['max-players'].Trim(), [ref]$n)) { $n } else { 0 } } catch { 0 }
+}
+function Open-Profile($srv, [string]$ret) {
+    if (-not $srv) { return }
+    if ($UiMode -eq 'kucuk') { Set-UiMode 'buyuk' }
+    $script:ProfSrv = $srv
+    $script:Prof = [SyHost.ProfileState]::Load([string]$srv.klasor, [string]$srv.ad)
+    $Prof.Return = $ret
+    $script:Screen = 'profile'
+    Reset-Frame
+}
+function Prof-Running { [bool]($Prof -and $Prof.Return -eq 'server' -and $S -and $S.Running) }
+function Prof-Note([string]$kind, [string]$msg) { $Prof.NoteKind = $kind; $Prof.Note = $msg }
+function Exit-Profile {
+    $p = $Prof
+    if ($TestFrame) { $p.SyncMotd(); $saved = $p.Changes.Count -gt 0 }
+    else {
+        try { $saved = $p.Save() } catch { Prof-Note 'error' (L 'Kaydedilemedi: {0}' $_.Exception.Message); return }
+    }
+    if ($p.Return -eq 'server' -and -not $TestFrame) { $script:SrvMax = Read-MaxPlayers $Cur.klasor }
+    if ($p.Restart -and (Prof-Running)) { $p.Mode = 'sor'; return }
+    Leave-Profile $saved
+}
+function Leave-Profile([bool]$saved) {
+    $p = $Prof
+    if ($p.Return -eq 'server') {
+        $script:Screen = 'server'
+        if ($saved -or $p.Restart) { Add-Log ok (L 'Profil kaydedildi. Sunucu bir sonraki açılışta yeni hâliyle görünür.') }
+    } else {
+        $script:Screen = 'home'
+        if ($saved -or $p.Restart) { Home-Msg (L '{0} profili kaydedildi.' $p.Name) }
+    }
+    $script:Prof = $null
+    Reset-Frame
+}
+function Handle-ProfileKey([ConsoleKeyInfo]$k, [bool]$ctrl) {
+    $p = $Prof
+    if (-not $p) { $script:Screen = 'home'; return }
+    if ($p.Mode -eq 'sor') {
+        if ($k.Key -eq 'Enter') { $script:Screen = 'server'; $script:Prof = $null; Reset-Frame; Add-Log panel (L 'Yeniden başlatılıyor...'); Stop-Server 'restart' }
+        elseif ($k.Key -eq 'Escape') { Leave-Profile $true }
+        return
+    }
+    if ($p.Mode -eq 'wl') { Handle-WhitelistKey $k; return }
+    $f = $p.FieldKey
+    $motd = ($f -eq 'motd1' -or $f -eq 'motd2')
+    $line = if ($f -eq 'motd2') { 1 } else { 0 }
+    $n = [SyHost.ProfileState]::Fields.Length
+    switch ($k.Key) {
+        'UpArrow' { $p.Field = ($p.Field + $n - 1) % $n; $p.Note = $null; return }
+        'DownArrow' { $p.Field = ($p.Field + 1) % $n; $p.Note = $null; return }
+        { $_ -in 'LeftArrow', 'RightArrow' } {
+            $d = if ($k.Key -eq 'LeftArrow') { -1 } else { 1 }
+            if ($f -eq 'sablon') {
+                $tc = [SyHost.Motd]::TemplateCount
+                $p.Template = $(if ($p.Template -lt 0) { if ($d -gt 0) { 0 } else { $tc - 1 } } else { ($p.Template + $d + $tc) % $tc })
+                $p.Motd = [SyHost.Motd]::Template($p.Template, $p.Name, (L 'Arkadaşlar sunucusu'))
+            } else { $p.Change($d) }
+            return
+        }
+        { $_ -in 'Escape', 'F7' } { Exit-Profile; return }
+        'Enter' {
+            switch ($f) {
+                'motd1' { $p.Field = 1 }
+                'motd2' { $p.Field = 2 }
+                'simge' { Prof-PickIcon }
+                'beyaz' { $p.Mode = 'wl'; $p.WlInput = ''; $p.WlSel = 0; $p.Note = $null }
+                'sablon' { }
+                default { $p.Change(1) }
+            }
+            return
+        }
+        'Delete' { if ($motd) { $p.Motd.Clear($line) } elseif ($f -eq 'simge') { Prof-DefaultIcon }; return }
+        'Backspace' { if ($motd) { $p.Motd.Back($line) }; return }
+        'F5' { if ($motd) { $p.Motd.B = -not $p.Motd.B }; return }
+        'F6' { if ($motd) { $p.Motd.I = -not $p.Motd.I }; return }
+        'F8' { if ($motd) { $p.Motd.Paint($line) }; return }
+    }
+    if ($motd -and [int]$k.KeyChar -ge 32 -and -not $ctrl) { $p.Motd.Type($line, $k.KeyChar) }
+}
+function Prof-PickIcon {
+    $p = $Prof
+    if ($TestFrame) { return }
+    $path = [SyHost.Native]::PickFile((L 'Simge için bir resim seç'), (L 'Resim (*.png;*.jpg;*.jpeg;*.gif;*.bmp)|*.png;*.jpg;*.jpeg;*.gif;*.bmp'))
+    Reset-Frame
+    if (-not $path) { return }
+    $dst = [IO.Path]::Combine($p.Dir, 'server-icon.png')
+    try { [SyHost.ServerIcon]::Make($path, $dst) }
+    catch {
+        $ex = $_.Exception; while ($ex.InnerException -and -not ($ex -is [SyHost.PackError])) { $ex = $ex.InnerException }
+        if ($ex -is [SyHost.PackError]) { Prof-Note 'error' $(if ($null -eq $ex.Arg) { L $ex.Key } else { L $ex.Key $ex.Arg }) } else { Prof-Note 'error' $ex.Message }
+        return
+    }
+    $p.HasIcon = $true; $p.IconPx = [SyHost.ServerIcon]::Pixels16($dst); $p.Restart = $true
+    Prof-Note 'ok' (L 'Simge hazır (64x64).')
+    Refresh-FolderLook
+}
+function Prof-DefaultIcon {
+    $p = $Prof
+    if ($TestFrame) { return }
+    $dst = [IO.Path]::Combine($p.Dir, 'server-icon.png')
+    try {
+        foreach ($src in [IO.Path]::Combine($AppDir, 'icons\server-icon.png'), [IO.Path]::Combine([IO.Path]::GetDirectoryName($AppDir), 'src\SyHost\Assets\server-icon.png')) {
+            if ([IO.File]::Exists($src)) { [IO.File]::Copy($src, $dst, $true); break }
+        }
+    } catch { Prof-Note 'error' $_.Exception.Message; return }
+    $p.HasIcon = [IO.File]::Exists($dst); $p.IconPx = [SyHost.ServerIcon]::Pixels16($dst); $p.Restart = $true
+    Prof-Note 'ok' (L 'SyHost simgesine dönüldü.')
+}
+function Handle-WhitelistKey([ConsoleKeyInfo]$k) {
+    $p = $Prof
+    switch ($k.Key) {
+        'Escape' { $p.Mode = 'liste'; $p.Note = $null; return }
+        'UpArrow' { if ($p.Wl.Count) { $p.WlSel = ($p.WlSel + $p.Wl.Count - 1) % $p.Wl.Count }; return }
+        'DownArrow' { if ($p.Wl.Count) { $p.WlSel = ($p.WlSel + 1) % $p.Wl.Count }; return }
+        'Backspace' { if ($p.WlInput.Length) { $p.WlInput = $p.WlInput.Substring(0, $p.WlInput.Length - 1) }; return }
+        'Delete' {
+            if ($p.Wl.Count -eq 0) { return }
+            $who = $p.Wl[[Math]::Min($p.WlSel, $p.Wl.Count - 1)]
+            if (Prof-Running) { $S.Send("whitelist remove $who"); Add-Log cmd "whitelist remove $who" }
+            elseif (-not $TestFrame) { try { [SyHost.WhiteList]::Remove($p.Dir, $who) } catch { Prof-Note 'error' $_.Exception.Message; return } }
+            for ($i = $p.Wl.Count - 1; $i -ge 0; $i--) { if ([string]::Equals($p.Wl[$i], $who, [StringComparison]::OrdinalIgnoreCase)) { $p.Wl.RemoveAt($i) } }
+            $p.WlSel = [Math]::Max(0, [Math]::Min($p.WlSel, $p.Wl.Count - 1))
+            Prof-Note 'ok' (L 'Listeden çıkarıldı: {0}' $who)
+            return
+        }
+        'Enter' {
+            $who = $p.WlInput.Trim()
+            if (-not $who) { return }
+            if (-not [SyHost.WhiteList]::ValidName($who)) { Prof-Note 'error' (L "Geçersiz oyuncu adı: '{0}'" $who); return }
+            foreach ($x in $p.Wl) { if ([string]::Equals($x, $who, [StringComparison]::OrdinalIgnoreCase)) { Prof-Note 'warn' (L '{0} zaten listede.' $who); return } }
+            if (Prof-Running) { $S.Send("whitelist add $who"); Add-Log cmd "whitelist add $who" }
+            elseif (-not $TestFrame) {
+                try { [SyHost.WhiteList]::Add($p.Dir, $who, $p.Bool('online-mode', $true)) }
+                catch {
+                    $ex = $_.Exception; while ($ex.InnerException -and -not ($ex -is [SyHost.PackError])) { $ex = $ex.InnerException }
+                    if ($ex -is [SyHost.PackError]) { Prof-Note 'error' $(if ($null -eq $ex.Arg) { L $ex.Key } else { L $ex.Key $ex.Arg }) } else { Prof-Note 'error' $ex.Message }
+                    return
+                }
+                $p.Wl = [SyHost.WhiteList]::Names($p.Dir)
+            }
+            if ((Prof-Running) -or $TestFrame) { $p.Wl.Add($who) }
+            $p.WlInput = ''
+            Prof-Note 'ok' (L 'Listeye eklendi: {0}' $who)
+            return
+        }
+    }
+    if ([int]$k.KeyChar -ge 32 -and $p.WlInput.Length -lt 16) { $p.WlInput += $k.KeyChar }
+}
+function Prof-OnOff([bool]$on) { if ($on) { $c.green + $Bo + (Up (L 'açık')) + $R } else { $c.dim + $Bo + (Up (L 'kapalı')) + $R } }
+function Prof-Value([string]$f, [bool]$sel) {
+    $p = $Prof
+    $arrows = if ($sel) { $c.dark + '   ‹ ›' + $R } else { '' }
+    switch ($f) {
+        { $_ -in 'motd1', 'motd2' } {
+            $ln = $p.Motd.Lines[$(if ($f -eq 'motd2') { 1 } else { 0 })]
+            $t = if ($ln.Count -gt 0) { [SyHost.Motd]::Ansi($ln) } elseif ($sel) { '' } else { $c.dark + (L '(boş)') + $R }
+            return $t + $(if ($sel) { $c.brass + '▌' + $R } else { '' })
+        }
+        'sablon' { if ($sel) { return $c.brass + $Bo + '‹ ' + $(if ($p.Template -ge 0) { [string]($p.Template + 1) } else { '-' }) + '/' + [SyHost.Motd]::TemplateCount + ' ›' + $R } else { return $c.dim + (L '← → ile seç') + $R } }
+        'simge' { return $(if ($p.HasIcon) { $c.text + (L 'var') } else { $c.dim + (L 'yok') }) + $R + $(if ($sel) { $c.dim + (L '   Enter: resim seç · Del: SyHost simgesi') + $R } else { '' }) }
+        'online' {
+            if ($p.Bool('online-mode', $true)) { return $c.green + $Bo + (Up (L 'açık')) + $R + $c.dim + (L '   sadece orijinal Minecraft') + $R + $arrows }
+            return $c.yellow + $Bo + (Up (L 'kapalı')) + $R + $c.yellow + (L "   orijinal Minecraft'ı olmayanlar da girebilir") + $R + $arrows
+        }
+        'oyuncu' { return $c.text + $p.Int('max-players', 20) + $R + $arrows }
+        'beyaz' { return (Prof-OnOff $p.Bool('white-list', $false)) + $c.dim + (L '   {0} kişi' $p.Wl.Count) + $(if ($sel) { (L '   Enter: isimler') } else { '' }) + $R + $arrows }
+        'zorluk' { $v = $p.Get('difficulty', 'easy').Trim().ToLowerInvariant(); return $c.text + $(if ($DiffName.ContainsKey($v)) { L $DiffName[$v] } else { $v }) + $R + $arrows }
+        'mod' { $v = $p.Get('gamemode', 'survival').Trim().ToLowerInvariant(); return $c.text + $(if ($ModeName.ContainsKey($v)) { L $ModeName[$v] } else { $v }) + $R + $arrows }
+        'pvp' { return (Prof-OnOff $p.Bool('pvp', $true)) + $arrows }
+        'gorus' { return $c.text + (L '{0} chunk' $p.Int('view-distance', 10)) + $R + $arrows }
+    }
+    ''
+}
+function Prof-Help([string]$f) {
+    $p = $Prof
+    $l = New-Object System.Collections.Generic.List[string]
+    switch ($f) {
+        { $_ -in 'motd1', 'motd2' } {
+            $l.Add((L 'Yaz: harf ekler · ← → renk · F5 kalın · F6 italik · F8 satırı boya · Del satırı sil'))
+            $l.Add((L 'Şu anki biçim: ') + [SyHost.Motd]::ColorAnsi($p.Motd.Color) + '■ ' + (L ([SyHost.Motd]::Names[$p.Motd.Color + 1])) + $R + $(if ($p.Motd.B) { $c.text + $Bo + (L '  kalın') + $R } else { '' }) + $(if ($p.Motd.I) { $c.text + (L '  italik') + $R } else { '' }))
+        }
+        'sablon' { $l.Add((L '← → ile hazır açıklamalardan birini seç; sonra satırları istediğin gibi değiştirebilirsin.')) }
+        'simge' { $l.Add((L 'Bilgisayarından bir resim seç (png, jpg); SyHost onu ortadan kırpıp 64x64 yapar.')) }
+        'online' {
+            $l.Add((L "KAPALI: orijinal Minecraft'ı olmayan arkadaşların da girebilir (TLauncher gibi)."))
+            $l.Add((L 'Dikkat: o zaman herkes istediği isimle girebilir; beyaz listeyi açman önerilir.'))
+        }
+        'oyuncu' { $l.Add((L 'Aynı anda en fazla kaç kişi girebilir.')) }
+        'beyaz' { $l.Add((L 'Açıksa sadece listedeki oyuncular girebilir. Enter ile isim ekle ya da çıkar.')) }
+        'zorluk' { $l.Add((L 'Canavarların ne kadar zorlu olduğu.')) }
+        'mod' { $l.Add((L 'Yeni giren oyuncuların oyun modu.')) }
+        'pvp' { $l.Add((L 'Kapalıysa oyuncular birbirine zarar veremez.')) }
+        'gorus' { $l.Add((L 'Oyuncuların ne kadar uzağı görebileceği. Yüksek değer bilgisayarı yorar.')) }
+    }
+    , $l
+}
+function Render-Profile([int]$W, [int]$H) {
+    $rows = New-Object System.Collections.Generic.List[string]
+    $p = $Prof
+    if (-not $p) { while ($rows.Count -lt $H) { $rows.Add('') }; return , $rows }
+    $online = $p.Bool('online-mode', $true)
+    $rows.Add('')
+    $rows.Add('  ' + $Bo + $c.brass + (L 'SUNUCU PROFİLİ') + $R + $c.dim + "   $($p.Name)" + $R)
+    $rows.Add('')
+    $rows.Add((Rule (L "MINECRAFT'TA BÖYLE GÖRÜNÜR") $W))
+    $rows.Add('')
+    # Önizleme: soldaki simge, yanında Minecraft'ın sunucu listesindeki satırlar
+    $icon = [SyHost.ServerIcon]::Rows($p.IconPx)
+    $right = $c.soft + '0/' + $p.Int('max-players', 20) + $R + ' ' + $c.green + '▂▄▆█' + $R
+    $text = @(
+        ($c.text + $p.Name + $R + $c.dark + (L '   ← bu adı her oyuncu kendi listesinde yazar') + $R),
+        [SyHost.Motd]::Ansi($p.Motd.Lines[0]),
+        [SyHost.Motd]::Ansi($p.Motd.Lines[1]),
+        '',
+        $(if ($online) { '' } else { $c.yellow + '▲ ' + (L "Online mod kapalı: orijinal Minecraft'ı olmayanlar da girebilir.") + $R })
+    )
+    $textW = [Math]::Max(20, [Math]::Min(90, $W - 30))
+    for ($i = 0; $i -lt 8; $i++) {
+        $t = if ($i -ge 1 -and $i -le 5) { $text[$i - 1] } else { '' }
+        $rr = if ($i -eq 1) { $right } else { '' }
+        $rows.Add('    ' + $icon[$i] + '   ' + (PadV $t $textW) + '  ' + $rr)
+    }
+    $rows.Add('')
+    if ($p.Mode -eq 'wl') {
+        $rows.Add((Rule (L 'BEYAZ LİSTE') $W ($c.dim + ' ' + (L '{0} kişi' $p.Wl.Count) + ' ' + $R)))
+        $rows.Add('')
+        $rows.Add('  ' + $c.soft + (L 'Açıksa sadece bu oyuncular girebilir. Şu an: ') + $R + (Prof-OnOff $p.Bool('white-list', $false)))
+        $rows.Add('')
+        if ($p.Wl.Count -eq 0) { $rows.Add('   ' + $c.dim + (L 'Listede kimse yok.') + $R) }
+        $start = [Math]::Max(0, [Math]::Min($p.WlSel - 7, $p.Wl.Count - 8))
+        for ($i = $start; $i -lt [Math]::Min($p.Wl.Count, $start + 8); $i++) {
+            $rows.Add('   ' + $(if ($i -eq $p.WlSel) { $c.brass + $Bo + '❯ ' + $c.text } else { '  ' + $c.soft }) + $p.Wl[$i] + $R)
+        }
+        $rows.Add('')
+        $rows.Add('  ' + $c.soft + (L 'Eklenecek isim: ') + $R + $c.brass + $Bo + '❯ ' + $R + $Bo + $c.text + $p.WlInput + $R + $c.brass + '▌' + $R)
+        if (Prof-Running) { $rows.Add('  ' + $c.dim + (L 'Sunucu açık: değişiklik hemen geçerli olur.') + $R) }
+    } elseif ($p.Mode -eq 'sor') {
+        $rows.Add((Rule (L 'KAYDEDİLDİ') $W))
+        $rows.Add('')
+        $rows.Add('  ' + $c.green + $Bo + (L 'Profil kaydedildi.') + $R)
+        $rows.Add('  ' + $c.soft + (L 'Sunucu açık; yeni açıklama, simge ve ayarlar yeniden başlatınca görünür.') + $R)
+        $rows.Add('')
+        $rows.Add('  ' + (Pill '240;240;240' '18;18;20' 'Enter') + $c.text + (L ' Şimdi yeniden başlat   ') + $R + (Pill '50;50;56' '235;235;235' 'Esc') + $c.text + (L ' Sonra') + $R)
+    } else {
+        $rows.Add((Rule (L 'AYARLAR') $W))
+        $rows.Add('')
+        $fields = [SyHost.ProfileState]::Fields
+        for ($i = 0; $i -lt $fields.Length; $i++) {
+            $sel = ($i -eq $p.Field)
+            $f = $fields[$i]
+            $label = L $ProfLabels[$i]
+            $lc = if ($f -eq 'online' -and -not $online) { $c.yellow } elseif ($sel) { $Bo + $c.text } else { $c.soft }
+            $rows.Add('  ' + $(if ($sel) { $c.brass + $Bo + '❯ ' } else { '  ' }) + $R + $lc + $label + $R + (' ' * [Math]::Max(1, 22 - (VLen $label))) + (Prof-Value $f $sel))
+            if ($i -eq 1 -or $i -eq 3 -or $i -eq 6) { $rows.Add('') }
+        }
+        $rows.Add('')
+        foreach ($hl in (Prof-Help $p.FieldKey)) { foreach ($wl in (WordWrap $hl ($W - 6))) { $rows.Add('  ' + $c.dim + $wl + $R) } }
+    }
+    if ($p.Note) {
+        $rows.Add('')
+        $col = if ($p.NoteKind -eq 'error') { $c.red } elseif ($p.NoteKind -eq 'warn') { $c.yellow } else { $c.green }
+        $rows.Add('  ' + $col + '● ' + $p.Note + $R)
+    }
+    while ($rows.Count -lt $H - 2) { $rows.Add('') }
+    while ($rows.Count -gt $H - 2 -and $rows.Count -gt 0) { $rows.RemoveAt($rows.Count - 1) }
+    $rows.Add($c.dark + ('─' * $W) + $R)
+    if ($p.Mode -eq 'wl') { $rows.Add(' ' + (Key (L 'yaz') (L 'isim')) + (Key 'Enter' (L 'ekle')) + (Key '↑↓' (L 'seç')) + (Key 'Del' (L 'çıkar')) + (Key 'Esc' (L 'geri'))) }
+    elseif ($p.Mode -eq 'sor') { $rows.Add(' ' + (Key 'Enter' (L 'yeniden başlat')) + (Key 'Esc' (L 'sonra'))) }
+    else { $rows.Add(' ' + (Key '↑↓' (L 'seç')) + (Key '← →' (L 'değiştir')) + (Key 'Enter' (L 'aç')) + (Key 'Esc' (L 'kaydet ve çık'))) }
+    , $rows
+}
+
 # ---------- Komutlar (sunucu ekranı) ----------
-$BuiltinsTr = @('yardim', 'baslat', 'durdur', 'yeniden', 'paket', 'yedek', 'oyuncular', 'adres', 'kopyala', 'gizle', 'kucuk', 'buyuk', 'ustte', 'detay', 'sade', 'temizle', 'klasor', 'zorla', 'menu', 'cikis', 'op', 'unop', 'komutlar', 'guncelle')
-$BuiltinsEn = @('help', 'start', 'stop', 'restart', 'pack', 'backup', 'players', 'address', 'copy', 'hide', 'mini', 'full', 'pin', 'detail', 'simple', 'clear', 'folder', 'force', 'menu', 'exit', 'op', 'unop', 'commands', 'update')
+$BuiltinsTr = @('yardim', 'baslat', 'durdur', 'yeniden', 'paket', 'yedek', 'oyuncular', 'adres', 'kopyala', 'gizle', 'kucuk', 'buyuk', 'ustte', 'detay', 'sade', 'temizle', 'klasor', 'zorla', 'menu', 'cikis', 'op', 'unop', 'komutlar', 'guncelle', 'profil')
+$BuiltinsEn = @('help', 'start', 'stop', 'restart', 'pack', 'backup', 'players', 'address', 'copy', 'hide', 'mini', 'full', 'pin', 'detail', 'simple', 'clear', 'folder', 'force', 'menu', 'exit', 'op', 'unop', 'commands', 'update', 'profile')
 $Builtins = if ($LangCode -eq 'tr') { $BuiltinsTr } else { $BuiltinsEn }
 # Ekranda gösterilen komut adı (Türkçe dışındaki dillerde İngilizce komutlar)
 function Cmd([string]$tr) { if ($LangCode -eq 'tr') { return $tr }; $i = [Array]::IndexOf($BuiltinsTr, $tr); if ($i -ge 0) { $BuiltinsEn[$i] } else { $tr } }
@@ -1059,6 +1342,7 @@ function Run-Command([string]$line) {
             break
         }
         { $_ -in 'komutlar', 'commands' } { $script:Mode = 'komutlar'; $script:CmdPage = 0; break }
+        { $_ -in 'profil', 'profile' } { Open-Profile $Cur 'server'; break }
         { $_ -in 'guncelle', 'update' } {
             if ($S -and $S.Running) { Add-Log warn (L 'Güncellemek için önce sunucuyu durdur: {0}' (Cmd 'durdur')) }
             else { $srv = $Cur; Go-Home; Start-Update $srv }
@@ -1281,6 +1565,7 @@ function Handle-KeyCore([ConsoleKeyInfo]$k) {
         'firstrun' { Handle-FirstRunKey $k $ctrl; return }
         'settings' { Handle-SettingsKey $k $ctrl; return }
         'uninstall' { Handle-UninstallKey $k $ctrl; return }
+        'profile' { Handle-ProfileKey $k $ctrl; return }
     }
     # --- sunucu ekranı ---
     if ($Mode -eq 'closing') { return }
@@ -1323,6 +1608,7 @@ function Handle-KeyCore([ConsoleKeyInfo]$k) {
         'F4' { Toggle-UiMode; return }
         'F5' { if (Allow 'F5' 400) { Run-Command $(if ($Detail) { 'simple' } else { 'detail' }) }; return }
         'F6' { if (Allow 'F6') { Run-Command 'pin' }; return }
+        'F7' { if (Allow 'F7' 600) { Open-Profile $Cur 'server' }; return }
         'PageUp' { $script:Scroll = [Math]::Min($Log.Count - 1, $Scroll + 10); return }
         'PageDown' { $script:Scroll = [Math]::Max(0, $Scroll - 10); return }
         'End' { $script:Scroll = 0; return }
@@ -1367,6 +1653,8 @@ function Handle-HomeKey([ConsoleKeyInfo]$k, [bool]$ctrl) {
         'Escape' { return }
     }
     if ($ctrl -and $k.Key -eq 'Q') { Start-Outro; return }
+    # P: seçili sunucunun profili (açıklama, simge, ayarlar)
+    if ((Letter-Key $k) -eq 'P' -and -not $ctrl) { if ($HomeSel -lt $Servers.Count) { Open-Profile $Servers[$HomeSel] 'home' }; return }
     # G (Türkçe) / U: seçili sunucunun mod paketini güncelle
     if ((Letter-Key $k) -in 'G', 'U' -and -not $ctrl) { if ($HomeSel -lt $Servers.Count -and (Allow 'homeEnter' 800)) { Start-Update $Servers[$HomeSel] }; return }
     if ($k.Key -eq 'L' -and -not $ctrl) { if (Allow 'lang' 1500) { Switch-Language }; return }
@@ -1735,7 +2023,7 @@ function Render-Home([int]$W, [int]$H) {
             ($c.soft + (L 'Sürüm     ') + $R + $c.text + "Minecraft $($sv.mc)  ·  $($LoaderName[$sv.loader]) $($sv.loaderSurum)" + $R),
             ($c.soft + (L 'Paket     ') + $R + $Bo + $PackColor[$pk] + (PackName $pk) + $R + $c.dim + (L '   ·   Java {0}   ·   dünya {1}' $sv.java $WorldSizeCache[$sv.id]) + $R),
             ($c.soft + (L 'Klasör    ') + $R + $c.dim + $sv.klasor + $R),
-            ($c.dim + (L 'Enter ile aç: sunucu kendiliğinden başlar.') + $c.dark + '  ·  ' + $R + $c.brass + $(if ($LangCode -eq 'tr') { 'G' } else { 'U' }) + $R + $c.dim + (L ' mod paketini güncelle') + $R)
+            ($c.dim + (L 'Enter ile aç: sunucu kendiliğinden başlar.') + $c.dark + '  ·  ' + $R + $c.brass + $(if ($LangCode -eq 'tr') { 'G' } else { 'U' }) + $R + $c.dim + (L ' mod paketini güncelle') + $R + $c.dark + '  ·  ' + $R + $c.brass + 'P' + $R + $c.dim + (L ' profil') + $R)
         ) ([Math]::Min($W, 90)))) { $rows.Add(' ' + $l) }
     } else {
         foreach ($l in (Card (L 'YENİ SUNUCU') @(
@@ -2104,7 +2392,7 @@ function Render-Header([int]$W) {
         $logo = Render-Logo 1.0 (Logo-Shine)
         $info = @(
             ($Bo + $c.brass + (Up $Cur.ad) + $R),
-            ($c.dim + (L '{0} {1}  ·  {2} mod  ·  en fazla {3} oyuncu' $LoaderName[$Cur.loader] $Cur.mc $ModCount $MaxPlayers) + $R),
+            ($c.dim + (L '{0} {1}  ·  {2} mod  ·  en fazla {3} oyuncu' $LoaderName[$Cur.loader] $Cur.mc $ModCount (ShownMax)) + $R),
             ($c.dark + ('─' * 38) + $R),
             ($c.soft + (L 'Adres  ') + $R + $(if ($HasFriendAddr) { $Bo + $c.cyan + $FriendAddr } else { $c.dim + (L 'dış adres yok') }) + $R),
             ($c.soft + (L 'Yerel  ') + $R + $c.dim + (L 'localhost  (bu bilgisayardan giriş)') + $R),
@@ -2120,7 +2408,7 @@ function Render-Header([int]$W) {
     $dot = if ($Status -in 'BASLIYOR', 'DURUYOR') { Spin } else { '●' }
     $left = @(
         ($look[0] + $Bo + "$dot " + $look[1] + $R + '     ' + $c.dim + (L 'süre ') + $R + $c.text + $up + $R),
-        ($c.soft + (L 'Oyuncular ') + $R + $Bo + $c.text + "$($Players.Count)/$MaxPlayers" + $R + '   ' + $plist + $R),
+        ($c.soft + (L 'Oyuncular ') + $R + $Bo + $c.text + "$($Players.Count)/$(ShownMax)" + $R + '   ' + $plist + $R),
         ($c.soft + (L 'Paket     ') + $R + $Bo + $PackColor[$ActivePack] + (PackName $ActivePack) + $R + '   ' + $c.dim + (L 'öncelik ') + $R + $c.text + (PrioText $p.oncelik) + $R + $(if ($RamPending) { '   ' + $c.yellow + (L "! RAM için 'yeniden'") + $R } else { '' }))
     )
     $barW = [Math]::Max(8, $rw - 40)
@@ -2192,6 +2480,7 @@ function Render-Help([int]$W, [int]$H) {
         ($d + '   ' + (L 'Kısa komutlar: {0} (oyuncu yazmazsan herkese)' ($k + (Help-Qol) + $R + $d)) + $R),
         ($d + '   ' + (L 'Oyun komutlarını direkt yaz: kick isim  say mesaj  time set day') + $R),
         ($d + '   ' + (L 'Mod paketinin yeni sürümü için: {0}' ($k + (Cmd 'guncelle') + $R + $d)) + $R),
+        ($d + '   ' + (L 'F7 profil: açıklama, simge, online mod, beyaz liste ve oyun ayarları.') + $R),
         '',
         ($c.dim + '  ' + (L 'Tab komutu tamamlar, ↑ ↓ öneriyi seçer. Tüm komutlar ve açıklamaları: {0}' ($c.brass + (Cmd 'komutlar') + $c.dim)) + $R)
     )
@@ -2291,7 +2580,7 @@ function Render-Mini([int]$W, [int]$H) {
     $rows.Add($left + (' ' * [Math]::Max(1, $W - (VLen $left) - (VLen $right))) + $right)
     $rows.Add($c.dark + ('─' * $W) + $R)
     $plist = if ($Players.Count) { $c.text + ($Players -join ', ') } else { $c.dim + (L 'kimse yok') }
-    $rows.Add($Bo + $c.brass + $Cur.ad + $R + $c.dark + '  ·  ' + $R + $c.soft + (L 'Oyuncu ') + $R + $Bo + $c.text + "$($Players.Count)/$MaxPlayers  " + $R + $plist + $R)
+    $rows.Add($Bo + $c.brass + $Cur.ad + $R + $c.dark + '  ·  ' + $R + $c.soft + (L 'Oyuncu ') + $R + $Bo + $c.text + "$($Players.Count)/$(ShownMax)  " + $R + $plist + $R)
     $ramMax = if ($running) { $LoadedRamMax } else { $p.ramMax }
     $barW = [Math]::Max(6, $W - 22)
     $rows.Add($c.soft + 'RAM ' + $R + (Bar ($(if ($running) { ($RamNow / 1GB) / [Math]::Max(1, $ramMax) } else { 0 })) $barW) + $c.text + $(if ($running) { ' {0,4:0.0}/{1} GB' -f ($RamNow / 1GB), $ramMax } else { "   -/$ramMax GB" }) + $R)
@@ -2338,7 +2627,7 @@ function Render-Server([int]$W, [int]$H) {
     $body = switch ($Mode) { 'help' { Render-Help $W $bodyH } 'paket' { Render-Packs $W $bodyH } 'komutlar' { Render-Commands $W $bodyH } 'kapat' { Render-Confirm $W $bodyH } 'closing' { Render-Closing $W $bodyH } default { Render-Log $W $bodyH } }
     foreach ($br2 in $body) { $all.Add($br2) }
     $all.Add($c.dark + ('─' * $W) + $R)
-    $all.Add(' ' + (Key 'F1' (L 'nasıl kullanılır')) + (Key 'F2' (L 'gizle')) + (Key 'F3' (L 'paket')) + (Key 'F4' (L 'küçük')) + (Key 'F5' (L 'detaylı konsol')) + $c.dark + '│  ' + $R + (Pill '200;30;45' '255;255;255' (L 'F10 KAPAT')))
+    $all.Add(' ' + (Key 'F1' (L 'nasıl kullanılır')) + (Key 'F2' (L 'gizle')) + (Key 'F3' (L 'paket')) + (Key 'F4' (L 'küçük')) + (Key 'F5' (L 'detaylı konsol')) + (Key 'F7' (L 'profil')) + $c.dark + '│  ' + $R + (Pill '200;30;45' '255;255;255' (L 'F10 KAPAT')))
     , $all
 }
 
@@ -2462,6 +2751,7 @@ function Build-Frame([int]$W, [int]$H) {
         'firstrun' { $rows = Render-FirstRun $W $H }
         'settings' { $rows = Render-Settings $W $H }
         'uninstall' { $rows = Render-Uninstall $W $H }
+        'profile' { $rows = Render-Profile $W $H }
         default {
             $rows = Render-Server $W $H
             # Öneriler giriş satırının hemen üstünde (Minecraft'taki gibi), alttaki satırların üzerine çizilir
@@ -2507,7 +2797,7 @@ function Render {
     [Console]::Write($sb.ToString())
 }
 function Animating {
-    if ($Screen -in 'splash', 'wizard', 'home', 'outro', 'firstrun', 'settings', 'uninstall') { return $true }
+    if ($Screen -in 'splash', 'wizard', 'home', 'outro', 'firstrun', 'settings', 'uninstall', 'profile') { return $true }
     if ($Screen -eq 'server' -and $UiMode -eq 'buyuk') { return $true }
     if ($Screen -eq 'server' -and ($Status -in 'BASLIYOR', 'DURUYOR' -or $Mode -in 'closing', 'kapat' -or $BackupStage)) { return $true }
     $false
@@ -2647,6 +2937,25 @@ if ($TestFrame) {
                     if (Test-ScnHas $TestY 'failed') { $TestSync.Failed = @(foreach ($TestX in $TestY.failed) { [string]$TestX }) }
                     $Wiz.Sync = $TestSync
                 }
+            }
+            # Profil ekranı (C#: App.cs, aynı alanlar)
+            if (Test-ScnHas $TestSt 'profile') {
+                $TestPr = $TestSt.profile
+                $TestSrv = $null; foreach ($TestX in $Servers) { if ($TestX.id -eq [string]$TestPr.server) { $TestSrv = $TestX } }
+                $ProfSrv = $TestSrv
+                $Prof = [SyHost.ProfileState]::Load([string]$TestSrv.klasor, [string]$TestSrv.ad)
+                if (Test-ScnHas $TestPr 'return') { $Prof.Return = [string]$TestPr.return }
+                if (Test-ScnHas $TestPr 'props') { foreach ($TestQ in $TestPr.props.PSObject.Properties) { $Prof.Props[$TestQ.Name] = [string]$TestQ.Value } }
+                $Prof.Motd = [SyHost.MotdDoc]::Parse($(if (Test-ScnHas $TestPr 'motd') { [string]$TestPr.motd } else { $Prof.Get('motd', '') }))
+                if (Test-ScnHas $TestPr 'field') { $Prof.Field = [int]$TestPr.field }
+                if (Test-ScnHas $TestPr 'mode') { $Prof.Mode = [string]$TestPr.mode }
+                if (Test-ScnHas $TestPr 'wl') { foreach ($TestX in $TestPr.wl) { $Prof.Wl.Add([string]$TestX) } }
+                if (Test-ScnHas $TestPr 'wlInput') { $Prof.WlInput = [string]$TestPr.wlInput }
+                if (Test-ScnHas $TestPr 'wlSel') { $Prof.WlSel = [int]$TestPr.wlSel }
+                if (Test-ScnHas $TestPr 'template') { $Prof.Template = [int]$TestPr.template }
+                if (Test-ScnHas $TestPr 'note') { $Prof.Note = [string]$TestPr.note }
+                if (Test-ScnHas $TestPr 'noteKind') { $Prof.NoteKind = [string]$TestPr.noteKind }
+                if (Test-ScnHas $TestPr 'hasIcon') { $Prof.HasIcon = [bool]$TestPr.hasIcon }
             }
             # Mod paketi güncelleme ekranı (C#: App.cs, aynı alanlar)
             if (Test-ScnHas $TestSt 'update') {
@@ -2797,6 +3106,7 @@ try {
             switch ($a) {
                 'mini' { Toggle-UiMode }
                 'quit' {
+                    if ($Screen -eq 'profile' -and $Prof -and $Prof.Return -eq 'server') { $script:Prof = $null; $script:Screen = 'server'; Reset-Frame }
                     if ($Screen -eq 'server') { Begin-Shutdown 'quit' }
                     elseif ($Screen -eq 'wizard' -and $Wiz -and $Wiz.Step -eq 'kurulum') { [SyHost.Tray]::Balloon((L 'Kurulum sürüyor'), (L 'Kurulum bitince kapatabilirsin.')) }
                     elseif ($Screen -ne 'outro') { Start-Outro }
@@ -2822,12 +3132,12 @@ try {
                 while ($CrashTimes.Count -and ($now - $CrashTimes[0]).TotalMinutes -gt 10) { $CrashTimes.RemoveAt(0) }
                 if ($CrashTimes.Count -ge 3) {
                     Add-Log error (L 'Sunucu son 10 dakikada {0} kez çöktü, otomatik yeniden başlatma durduruldu. F5 ile ayrıntılara bakabilirsin.' $CrashTimes.Count)
-                } elseif ($Cfg.cokerseYenidenBaslat -and $Mode -ne 'closing' -and $Screen -eq 'server') { $script:AutoRestartAt = $now.AddSeconds(10); Add-Log panel (L '10 saniye içinde otomatik yeniden başlatılacak... (iptal: durdur)') }
+                } elseif ($Cfg.cokerseYenidenBaslat -and $Mode -ne 'closing' -and $Screen -in 'server', 'profile') { $script:AutoRestartAt = $now.AddSeconds(10); Add-Log panel (L '10 saniye içinde otomatik yeniden başlatılacak... (iptal: durdur)') }
             }
             $then = $AfterStop; $script:AfterStop = $null; $script:StopRequested = $false
             if ($then -eq 'restart') { Start-Server } elseif ($then -eq 'close') { $script:FinishAt = $now.AddMilliseconds(1200) }
         }
-        if ($AutoRestartAt -and $now -ge $AutoRestartAt) { $script:AutoRestartAt = $null; if ($Screen -eq 'server' -and $Mode -ne 'closing') { Start-Server } }
+        if ($AutoRestartAt -and $now -ge $AutoRestartAt) { $script:AutoRestartAt = $null; if ($Screen -in 'server', 'profile' -and $Mode -ne 'closing') { Start-Server } }
 
         # Kapatma adımları
         if ($ShutdownStopAt -and $now -ge $ShutdownStopAt) { $script:ShutdownStopAt = $null; Stop-Server 'close' }
@@ -2869,7 +3179,7 @@ try {
                 [SyHost.Native]::MakeOpaque()
                 if ($Pl) { $pll = $null; while ($Pl.Out.TryDequeue([ref]$pll)) {} }
                 if ($Cfg.playitKullan -and -not (PlayitOn) -and (PlayitMayRestart $now)) { Start-Playit }
-                $tip = if ($Screen -eq 'server') { (L 'SyHost · {0} · {1} · {2}/{3}' $Cur.ad $StatusLook[$Status][1] $Players.Count $MaxPlayers) } else { (L 'SyHost · ana menü') }
+                $tip = if ($Screen -eq 'server') { (L 'SyHost · {0} · {1} · {2}/{3}' $Cur.ad $StatusLook[$Status][1] $Players.Count (ShownMax)) } else { (L 'SyHost · ana menü') }
                 [SyHost.Tray]::SetText($tip)
             }
             $script:LastStat = $now; $script:Dirty = $true

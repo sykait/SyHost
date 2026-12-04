@@ -499,6 +499,7 @@ sealed partial class App
         PackSel = Array.IndexOf(PackKeys, ActivePack);
         ExpectedStart = srv.sonBaslatmaSn is int sn && sn != 0 ? Math.Max(10, sn) : 45;
         ModCount = GetModCount(srv.klasor);
+        SrvMax = ReadMaxPlayers(srv.klasor);
         Status = "KAPALI"; WasRunning = false; Players.Clear(); LastBackup = Now();
         AutoRestartAt = null; StopSentAt = null; RamNow = 0; CpuNow = 0; Detail = false;
         CrashTimes.Clear();

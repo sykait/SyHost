@@ -66,6 +66,7 @@ namespace SyHost
             Add("syhost", "paket", "pack", "Performans paketini seçer (F3).", "[paket]", "pack");
             Add("syhost", "yedek", "backup", "Dünyayı hemen yedekler.", "", "");
             Add("syhost", "guncelle", "update", "Mod paketinin yeni sürümünü arar ve kurar.", "", "");
+            Add("syhost", "profil", "profile", "Sunucunun açıklamasını, simgesini ve ayarlarını değiştirir (F7).", "", "");
             Add("syhost", "oyuncular", "players", "Oyundaki oyuncuları gösterir.", "", "", "list");
             Add("syhost", "adres", "address", "Arkadaşlarının gireceği adresi gösterir.", "", "");
             Add("syhost", "kopyala", "copy", "Adresi panoya kopyalar.", "", "");

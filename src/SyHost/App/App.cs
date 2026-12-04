@@ -253,6 +253,7 @@ sealed partial class App
                     {
                         case "mini": ToggleUiMode(); break;
                         case "quit":
+                            if (Screen == "profile" && Prof?.Return == "server") { Prof = null; Screen = "server"; ResetFrame(); }
                             if (Screen == "server") BeginShutdown("quit");
                             else if (Screen == "wizard" && Wiz != null && Wiz.Step == "kurulum") Tray.Balloon(Lang.L("Kurulum sürüyor"), Lang.L("Kurulum bitince kapatabilirsin."));
                             else if (Screen != "outro") StartOutro();
@@ -282,7 +283,7 @@ sealed partial class App
                         while (CrashTimes.Count > 0 && (now - CrashTimes[0]).TotalMinutes > 10) CrashTimes.RemoveAt(0);
                         if (CrashTimes.Count >= 3)
                             AddLog("error", Lang.L("Sunucu son 10 dakikada {0} kez çöktü, otomatik yeniden başlatma durduruldu. F5 ile ayrıntılara bakabilirsin.", CrashTimes.Count));
-                        else if (Cfg.cokerseYenidenBaslat && Mode != "closing" && Screen == "server")
+                        else if (Cfg.cokerseYenidenBaslat && Mode != "closing" && (Screen == "server" || Screen == "profile"))
                         {
                             AutoRestartAt = now.AddSeconds(10);
                             AddLog("panel", Lang.L("10 saniye içinde otomatik yeniden başlatılacak... (iptal: durdur)"));
@@ -291,7 +292,7 @@ sealed partial class App
                     string then = AfterStop; AfterStop = null; StopRequested = false;
                     if (then == "restart") StartServer(); else if (then == "close") FinishAt = now.AddMilliseconds(1200);
                 }
-                if (AutoRestartAt != null && now >= AutoRestartAt) { AutoRestartAt = null; if (Screen == "server" && Mode != "closing") StartServer(); }
+                if (AutoRestartAt != null && now >= AutoRestartAt) { AutoRestartAt = null; if ((Screen == "server" || Screen == "profile") && Mode != "closing") StartServer(); }
 
                 // Kapatma adımları
                 if (ShutdownStopAt != null && now >= ShutdownStopAt) { ShutdownStopAt = null; StopServer("close"); }
@@ -342,7 +343,7 @@ sealed partial class App
                         Native.MakeOpaque();
                         if (Pl != null) { while (Pl.Out.TryDequeue(out _)) { } }
                         if (Cfg.playitKullan && !PlayitOn() && PlayitMayRestart(now)) StartPlayit();
-                        string tip = Screen == "server" ? Lang.L("SyHost · {0} · {1} · {2}/{3}", Cur?.ad, StatusLook[Status].Text, Players.Count, MaxPlayers) : Lang.L("SyHost · ana menü");
+                        string tip = Screen == "server" ? Lang.L("SyHost · {0} · {1} · {2}/{3}", Cur?.ad, StatusLook[Status].Text, Players.Count, ShownMax) : Lang.L("SyHost · ana menü");
                         Tray.SetText(tip);
                     }
                     LastStat = now; Dirty = true;
@@ -543,6 +544,25 @@ sealed partial class App
                     Latest = Has(ck, "latest", out v) ? v.GetString() : "", FileName = Has(ck, "fileName", out v) ? v.GetString() : "",
                 };
             if (Has(up, "pct", out v)) { Wiz.Dl = new PackJob(); Wiz.Dl.Pct = v.GetInt32(); }
+        }
+        // Profil ekranı: {"server": id, "return", "field", "mode", "motd", "props": {...}, "wl": [...], "wlInput", "wlSel", "template", "note", "noteKind", "hasIcon"}
+        if (Has(st, "profile", out var pr))
+        {
+            var srv = Servers.Find(x => x.id == pr.GetProperty("server").GetString());
+            ProfSrv = srv;
+            Prof = ProfileState.Load(srv?.klasor ?? "", srv?.ad);
+            if (Has(pr, "return", out v)) Prof.Return = v.GetString();
+            if (Has(pr, "props", out var pp)) foreach (var q in pp.EnumerateObject()) Prof.Props[q.Name] = q.Value.GetString();
+            Prof.Motd = MotdDoc.Parse(Has(pr, "motd", out v) ? v.GetString() : Prof.Get("motd", ""));
+            if (Has(pr, "field", out v)) Prof.Field = v.GetInt32();
+            if (Has(pr, "mode", out v)) Prof.Mode = v.GetString();
+            if (Has(pr, "wl", out v)) foreach (var x in v.EnumerateArray()) Prof.Wl.Add(x.GetString());
+            if (Has(pr, "wlInput", out v)) Prof.WlInput = v.GetString();
+            if (Has(pr, "wlSel", out v)) Prof.WlSel = v.GetInt32();
+            if (Has(pr, "template", out v)) Prof.Template = v.GetInt32();
+            if (Has(pr, "note", out v)) Prof.Note = v.GetString();
+            if (Has(pr, "noteKind", out v)) Prof.NoteKind = v.GetString();
+            if (Has(pr, "hasIcon", out v)) Prof.HasIcon = v.GetBoolean();
         }
         ApplyScenarioScreens(st);
     }

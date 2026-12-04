@@ -70,8 +70,8 @@ Get it from the **[Releases page](https://github.com/sykait/SyHost/releases/late
 
 | Edition | File | Who it's for |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.1.0.exe`** | **Everyone (recommended).** The new edition, written in C#. |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.0.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
+| **SyHost Modern (C#)** | **`SyHost-1.1.1.exe`** | **Everyone (recommended).** The new edition, written in C#. |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.1.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
 
 SyHost Modern and SyHost Legacy look and work the same; only the version line on screen says `C#` or `Terminal`. They keep the same
 files in the same folder, so you can switch later. Each one is a single file and there is nothing else to download.
@@ -169,6 +169,21 @@ need to send or copy any other files; SyHost installs Java, the mod loader and t
 
 NeoForge, Forge and Fabric packs are supported. Quilt packs are not supported yet.
 
+### Server profile
+
+Press **F7** in the server screen (or **P** on a server in the main menu) to change how the server looks in
+Minecraft's server list and how it plays. A live preview shows the list entry as your friends will see it.
+
+- **Description (MOTD):** two lines in Minecraft's colors, bold and italic. Type the text; ← → pick the color,
+  F5 bold, F6 italic, F8 paints the whole line. Or start from a **ready-made description**.
+- **Icon:** pick any image (png, jpg); SyHost crops it from the middle to 64x64.
+- **Online mode:** turn it off and friends without an original Minecraft can join too. Then anyone can join with any
+  name, so turning on the **whitelist** is recommended; you can add and remove names right there.
+- **Max players, difficulty, game mode, PvP, view distance.**
+
+The name in the list (for example "create") is typed by each player in their own Minecraft; a server can't change it.
+Changes are saved when you leave the screen. If the server is running, SyHost asks whether to restart it now.
+
 ### Updating a modpack
 
 Select a server in the main menu and press **U** (**G** in Turkish), or type `update` in the server screen while the
@@ -251,6 +266,7 @@ with its description, and `help <command>` explains one.
 | `op <name>` · `unop <name>` | Make a player an admin (op) or take it back |
 | `update` | Look for a new version of the modpack and install it (server stopped) |
 | `commands` · `help <command>` | All commands with descriptions / explain one command |
+| `profile` | Description, icon, online mode, whitelist and game settings (like F7) |
 | `menu` · `exit` | Back to the main menu / quit SyHost (the server stops safely) |
 
 **Shortcuts** send Minecraft's own commands, nothing is installed on the server. Leave out the player and they apply to
@@ -434,7 +450,7 @@ SyHost is not code-signed yet, so SmartScreen may warn the first time and a secu
 a file it has never seen. If yours flags SyHost:
 
 1. Check that the file is the real one: its SHA-256 must match the value at the end of the release notes
-   (in PowerShell: `Get-FileHash .\SyHost-1.1.0.exe`).
+   (in PowerShell: `Get-FileHash .\SyHost-1.1.1.exe`).
 2. Report it to the vendor as a false positive. For Microsoft Defender:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission) ("incorrectly detected").
 3. Open an issue on GitHub so others know.
@@ -471,7 +487,7 @@ Modrinth `.mrpack` packs for NeoForge, Forge and Fabric. Java 8, 17, 21 or 25 is
 and your PC doesn't have it.
 
 **Which edition should I take?**
-SyHost Modern, `SyHost-1.1.0.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
+SyHost Modern, `SyHost-1.1.1.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
 
 **Mac or Linux?**
 Windows 10 and 11 only.
