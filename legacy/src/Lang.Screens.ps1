@@ -437,6 +437,11 @@ Tx 'Bu dosya bir resim değil (png, jpg, gif, bmp).' 'This file is not an image 
 Tx 'Simge kaydedilemedi.' 'The icon could not be saved.' 'アイコンを保存できませんでした。'
 Tx 'Sunucunun açıklamasını, simgesini ve ayarlarını değiştirir (F7).' 'Changes the server''s description, icon and settings (F7).' 'サーバーの説明・アイコン・設定を変更します (F7)。'
 Tx 'F7 profil: açıklama, simge, online mod, beyaz liste ve oyun ayarları.' 'F7 profile: description, icon, online mode, whitelist and game settings.' 'F7 プロフィール: 説明、アイコン、オンラインモード、ホワイトリスト、ゲーム設定。'
+Tx 'Gizli kodla açılan yazı tipi. ← → ile Cascadia Mono ile SyHost Craft arasında geç.' 'The font unlocked by the secret code. Switch between Cascadia Mono and SyHost Craft with ← →.' '隠しコードで解放したフォントです。← → で Cascadia Mono と SyHost Craft を切り替えます。'
+Tx 'Gizli yazı tipi açık. GENEL → Yazı tipi satırından değiştirebilirsin.' 'The secret font is unlocked. You can change it in GENERAL → Font.' '隠しフォントを解放しました。「一般 → フォント」で変更できます。'
+Tx 'Başarım kazanıldı!' 'Advancement made!' '進捗を達成しました！'
+Tx 'Gizli kod · SyHost Craft' 'Secret code · SyHost Craft' '隠しコード · SyHost Craft'
+Tx ' aç' ' open' ' 開く'
 
 # ---------- src\SyHost\Setup\Lang.Portable.cs ----------
 Tx 'Sunucular' 'Servers' 'サーバー'

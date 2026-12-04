@@ -6,7 +6,7 @@
 //    javaFound (true/false ya da {"25":false,"21":true,...}), shortcuts {"desktop":"ours|none|other|dead|foreign","start":...},
 //    migrated {"servers":1,"playit":true}, movedTo,
 //    firstRun {steps,index,sel,returnTo,target,otherInstall,note,noteCol,confirm,busy,jobText,desk,start,phase,field,mcAddr,voiceAddr},
-//    settings {sel,note,noteCol}, uninstall {items:[{key,title,detail,on,needsAdmin,state,error}],sel,phase}
+//    settings {sel,note,noteCol,konamiPos,konamiAt,konamiFail}, uninstall {items:[{key,title,detail,on,needsAdmin,state,error}],sel,phase}
 //    keys ["DownArrow", "Enter", "Ctrl+Q", "a"]   (en sonda basılır; bkz. TestKey)
 //  Renk adları: yellow, red, green, dim, soft, text.
 // =====================================================================
@@ -72,6 +72,10 @@ sealed partial class App
         if (Has(st, "settings", out var s2))
         {
             SetSel = Int(s2, "sel"); SetNote = Str(s2, "note"); SetNoteCol = ColorByName(Str(s2, "noteCol"));
+            // Gizli kod: kaçıncı adımda, ne zaman tamamlandı / yanlış girildi (senaryonun t'sine göre)
+            KonamiPos = Int(s2, "konamiPos");
+            if (Has(s2, "konamiAt", out v)) KonamiAt = v.GetDouble();
+            if (Has(s2, "konamiFail", out v)) KonamiFail = v.GetDouble();
         }
         if (Has(st, "uninstall", out var u))
         {

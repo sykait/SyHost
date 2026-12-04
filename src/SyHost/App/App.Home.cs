@@ -136,7 +136,7 @@ sealed partial class App
                 c.soft + Lang.L("Sürüm     ") + R + c.text + "Minecraft " + sv.mc + "  ·  " + HomeLoaderName(sv.loader) + " " + sv.loaderSurum + R,
                 c.soft + Lang.L("Paket     ") + R + Bo + PackColor[pk] + PackName(pk) + R + c.dim + Lang.L("   ·   Java {0}   ·   dünya {1}", sv.java, WorldSizeCache[id]) + R,
                 c.soft + Lang.L("Klasör    ") + R + c.dim + sv.klasor + R,
-                c.dim + Lang.L("Enter ile aç: sunucu kendiliğinden başlar.") + c.dark + "  ·  " + R + c.brass + (Lang.Code == "tr" ? "G" : "U") + R + c.dim + Lang.L(" mod paketini güncelle") + R + c.dark + "  ·  " + R + c.brass + "P" + R + c.dim + Lang.L(" profil") + R,
+                c.brass + "Enter" + R + c.dim + Lang.L(" aç") + R + c.dark + "  ·  " + R + c.brass + (Lang.Code == "tr" ? "G" : "U") + R + c.dim + Lang.L(" mod paketini güncelle") + R + c.dark + "  ·  " + R + c.brass + "P" + R + c.dim + Lang.L(" profil") + R,
             }, Math.Min(W, 90))) rows.Add(" " + l);
         }
         else

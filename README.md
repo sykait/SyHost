@@ -70,8 +70,8 @@ Get it from the **[Releases page](https://github.com/sykait/SyHost/releases/late
 
 | Edition | File | Who it's for |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.1.1.exe`** | **Everyone (recommended).** The new edition, written in C#. |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.1.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
+| **SyHost Modern (C#)** | **`SyHost-1.1.2.exe`** | **Everyone (recommended).** The new edition, written in C#. |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.2.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
 
 SyHost Modern and SyHost Legacy look and work the same; only the version line on screen says `C#` or `Terminal`. They keep the same
 files in the same folder, so you can switch later. Each one is a single file and there is nothing else to download.
@@ -450,7 +450,7 @@ SyHost is not code-signed yet, so SmartScreen may warn the first time and a secu
 a file it has never seen. If yours flags SyHost:
 
 1. Check that the file is the real one: its SHA-256 must match the value at the end of the release notes
-   (in PowerShell: `Get-FileHash .\SyHost-1.1.1.exe`).
+   (in PowerShell: `Get-FileHash .\SyHost-1.1.2.exe`).
 2. Report it to the vendor as a false positive. For Microsoft Defender:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission) ("incorrectly detected").
 3. Open an issue on GitHub so others know.
@@ -487,7 +487,7 @@ Modrinth `.mrpack` packs for NeoForge, Forge and Fabric. Java 8, 17, 21 or 25 is
 and your PC doesn't have it.
 
 **Which edition should I take?**
-SyHost Modern, `SyHost-1.1.1.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
+SyHost Modern, `SyHost-1.1.2.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
 
 **Mac or Linux?**
 Windows 10 and 11 only.

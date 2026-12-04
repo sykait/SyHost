@@ -200,7 +200,6 @@ sealed partial class App
     private partial void HandleKey(ConsoleKeyInfo k)
     {
         HandleKeyCore(k);
-        KonamiCheck(k);
     }
 
     void HandleKeyCore(ConsoleKeyInfo k)

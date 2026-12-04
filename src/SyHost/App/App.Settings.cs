@@ -20,6 +20,7 @@ sealed partial class App
         ("masaustu", "GENEL", "Masaüstü kısayolu", "Enter ile aç ya da kapat."),
         ("baslat", "GENEL", "Başlat menüsü kısayolu", "Enter ile aç ya da kapat."),
         ("yazi", "GENEL", "Yazı boyutu", "← → ile ayarla. Pencere yeni boyuta göre büyür ya da küçülür."),
+        ("font", "GENEL", "Yazı tipi", "Gizli kodla açılan yazı tipi. ← → ile Cascadia Mono ile SyHost Craft arasında geç."),
         ("arkadas", "SUNUCU", "Arkadaş bağlantısı (playit)", "Arkadaşlarının internetten bağlanması için. Enter ile kur ya da yeniden bağla."),
         ("java", "SUNUCU", "Java", "Bulunan Java sürümleri. Enter ile Java 21'i SyHost klasörüne indir."),
         ("oyuncu", "SUNUCU", "Maksimum oyuncu", "Yeni kurulan sunucular için. ← → ile ayarla."),
@@ -28,11 +29,15 @@ sealed partial class App
         ("cokme", "SUNUCU", "Çökerse yeniden başlat", "Sunucu beklenmedik şekilde kapanırsa 10 saniye sonra yeniden açılır."),
         ("ac", "SYHOST", "Klasörü aç", "SyHost klasörünü Explorer'da açar."),
         ("kaldir", "SYHOST", "SyHost'u kaldır", "Kısayolları ve klasör dışındaki izleri kaldırır; istersen klasörü de siler."),
+        ("gizli", "SYHOST", "", ""),   // boş görünen gizli satır: kod burada girilir
     };
+
+    // Görünen satırlar: yazı tipi satırı yalnızca gizli kod girildiyse
+    (string Key, string Group, string Label, string Help)[] VisibleSettings() => Array.FindAll(SettingRows, r => r.Key != "font" || Cfg.gizliKod == true);
 
     void OpenSettings()
     {
-        SetSel = 0; SetNote = null;
+        SetSel = 0; SetNote = null; KonamiPos = 0;
         Screen = "settings";
         ResetFrame();
     }
@@ -70,6 +75,7 @@ sealed partial class App
             case "yedek": return c.text + (Cfg.otomatikYedekSaat <= 0 ? Lang.L("kapalı") : Lang.L("{0} saatte bir", Cfg.otomatikYedekSaat)) + R + c.dark + "   ‹ ›" + R;
             case "sakla": return c.text + Cfg.saklanacakYedek + R + c.dark + "   ‹ ›" + R;
             case "cokme": return OnOff(Cfg.cokerseYenidenBaslat);
+            case "font": return c.text + (Cfg.yaziTipi == "craft" ? "SyHost Craft" : "Cascadia Mono") + R + c.dark + "   ‹ ›" + R;
             case "ac": return c.dim + AppRoot + R;
             default: return "";
         }
@@ -82,22 +88,30 @@ sealed partial class App
             "",
             "  " + Bo + c.brass + Lang.L("AYARLAR") + R + "   " + VersionLine(),
         };
+        var vis = VisibleSettings();
+        SetSel = Math.Min(SetSel, vis.Length - 1);
         string group = null;
-        for (int i = 0; i < SettingRows.Length; i++)
+        for (int i = 0; i < vis.Length; i++)
         {
-            var s = SettingRows[i];
+            var s = vis[i];
             if (s.Group != group) { group = s.Group; rows.Add(""); rows.Add(Rule(Lang.L(group), W)); }
             bool sel = i == SetSel;
+            // Gizli satır: boş görünür (arka plandaki yıldızlar geçer); üstüne gelince silik üç nokta
+            if (s.Key == "gizli") { rows.Add(sel ? "    " + c.dark + "· · ·" + R : ""); continue; }
             string label = s.Key == "kaldir" ? (sel ? Bo + c.red : c.red) + Lang.L(s.Label) : (sel ? Bo + c.text : c.soft) + Lang.L(s.Label);
             string line = "  " + (sel ? c.brass + Bo + "❯" : " ") + R + " " + PadV(label, 30) + "  " + SettingValue(s.Key);
             rows.Add(sel ? SelLine(line, W) : line);
         }
         rows.Add("");
-        var cur = SettingRows[SetSel];
-        var lines = new List<string>();
-        foreach (string l in WordWrap(Lang.L(cur.Help), Math.Min(W, 90) - 6)) lines.Add(c.soft + l + R);
-        if (SetNote != null) foreach (string l in WordWrap(SetNote, Math.Min(W, 90) - 6)) lines.Add(SetNoteCol + l + R);
-        foreach (string l in Card(Up(Lang.L(cur.Label)), lines, Math.Min(W, 90))) rows.Add(" " + l);
+        var cur = vis[SetSel];
+        if (cur.Key == "gizli") SecretRows(rows, W);
+        else
+        {
+            var lines = new List<string>();
+            foreach (string l in WordWrap(Lang.L(cur.Help), Math.Min(W, 90) - 6)) lines.Add(c.soft + l + R);
+            if (SetNote != null) foreach (string l in WordWrap(SetNote, Math.Min(W, 90) - 6)) lines.Add(SetNoteCol + l + R);
+            foreach (string l in Card(Up(Lang.L(cur.Label)), lines, Math.Min(W, 90))) rows.Add(" " + l);
+        }
 
         while (rows.Count < H - 2) rows.Add("");
         UpdateSky(W, H, 0.07, 1, false, 0.75);
@@ -107,10 +121,47 @@ sealed partial class App
         return rows;
     }
 
+    // Gizli satır seçiliyken: SYHOST logosu (her doğru tuşta parlar) ve kodun tuşları (doğru basılanlar yanar)
+    void SecretRows(List<string> rows, int W)
+    {
+        double now = T();
+        bool exploding = now - KonamiAt >= 0 && now - KonamiAt < 2.4;
+        double shine = KonamiPos > 0 ? (double)KonamiPos / Fx.Konami.Length * (LogoW + 16) - 8 : -100;
+        KonamiOy = rows.Count + 3; KonamiOx = 4 + LogoW / 2;
+        var logo = RenderLogo(1.0, shine);
+        foreach (string l in logo) rows.Add(exploding ? "" : "    " + l);
+        rows.Add("");
+        double fe = now - KonamiFail;
+        bool fail = fe >= 0 && fe < 0.5;
+        string seq = fail ? Ps.Rep(" ", Ps.Int(Math.Abs(Math.Sin(fe * 50)) * 2)) : "";
+        for (int i = 0; i < Fx.KonamiShown.Length; i++)
+            seq += (fail ? c.red + Bo : i < KonamiPos ? c.brass + Bo : c.dark) + Fx.KonamiShown[i] + R + (i < Fx.KonamiShown.Length - 1 ? "  " : "");
+        rows.Add("    " + seq);
+        if (Cfg.gizliKod == true && !exploding) { rows.Add(""); rows.Add("    " + c.green + Lang.L("Gizli yazı tipi açık. GENEL → Yazı tipi satırından değiştirebilirsin.") + R); }
+    }
+
+    // Gizli satırda tuşlar: Esc satırdan çıkar, diğerleri kodu yazar
+    void SecretKey(ConsoleKeyInfo k)
+    {
+        if (k.Key == ConsoleKey.Escape) { SetSel = Math.Max(0, SetSel - 1); KonamiPos = 0; return; }
+        int r = Fx.KonamiStep(KonamiPos, LetterKey(k).ToString());
+        if (r < 0) { KonamiPos = 0; KonamiFail = T(); return; }
+        KonamiPos = r;
+        if (r < Fx.Konami.Length) return;
+        // Tamam: efekt, yazı tipi açılır ve kalıcı olur
+        KonamiPos = 0; KonamiAt = T();
+        // Yazı tipi satırı ilk kez görünür (üstte): seçim gizli satırda kalsın, kayıp "kaldır"a gelmesin
+        if (Cfg.gizliKod != true) SetSel++;
+        Cfg.gizliKod = true; Cfg.yaziTipi = "craft"; SaveConfig();
+        ApplyFont();
+    }
+
     private partial void HandleSettingsKey(ConsoleKeyInfo k, bool ctrl)
     {
-        int n = SettingRows.Length;
-        string key = SettingRows[SetSel].Key;
+        var vis = VisibleSettings();
+        int n = vis.Length;
+        string key = vis[Math.Min(SetSel, n - 1)].Key;
+        if (key == "gizli") { SecretKey(k); return; }
         switch (k.Key)
         {
             case ConsoleKey.UpArrow: SetSel = (SetSel + n - 1) % n; SetNote = null; return;
@@ -136,13 +187,14 @@ sealed partial class App
             case "yazi":
                 Cfg.yaziTipiBoyutu = Math.Clamp((Cfg.yaziTipiBoyutu != 0 ? Cfg.yaziTipiBoyutu : 16) + d, 10, 36);
                 SaveConfig();
-                Native.SetFont(Fonts.Face, (short)Cfg.yaziTipiBoyutu);
+                Native.SetFont(CurrentFace(), (short)Cfg.yaziTipiBoyutu);
                 ResetFrame();
                 return;
             case "oyuncu": MaxPlayers = Math.Clamp(MaxPlayers + d, 1, 200); Cfg.maksOyuncu = MaxPlayers; SaveConfig(); return;
             case "yedek": Cfg.otomatikYedekSaat = Math.Clamp((int)Math.Round(Cfg.otomatikYedekSaat) + d, 0, 24); SaveConfig(); return;
             case "sakla": Cfg.saklanacakYedek = Math.Clamp(Cfg.saklanacakYedek + d, 1, 100); SaveConfig(); return;
             case "cokme": Cfg.cokerseYenidenBaslat = !Cfg.cokerseYenidenBaslat; SaveConfig(); return;
+            case "font": Cfg.yaziTipi = Cfg.yaziTipi == "craft" ? "" : "craft"; SaveConfig(); ApplyFont(); return;
             case "masaustu": case "baslat": SettingEnter(key); return;
         }
     }
@@ -175,7 +227,7 @@ sealed partial class App
                 if (FindJava(21) != null) { SetNote = Lang.L("Java 21 hazır"); SetNoteCol = c.green; return; }
                 StartFirstRun("java"); ResetFrame(); return;
             case "yazi": case "oyuncu": case "yedek": case "sakla": SettingAdjust(key, +1); return;
-            case "cokme": SettingAdjust(key, +1); return;
+            case "cokme": case "font": SettingAdjust(key, +1); return;
             case "ac": if (!TestMode) { try { Process.Start(new ProcessStartInfo("explorer.exe", "\"" + AppRoot + "\"") { UseShellExecute = true }); } catch { } } return;
             case "kaldir": StartUninstall(); return;
         }

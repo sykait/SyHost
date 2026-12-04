@@ -14,7 +14,7 @@
     <ApplicationIcon>Assets\SyHost.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <!-- Windows dosya özelliklerinde "1.0.0" görünsün ("1.0.0+<commit>" değil) -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>SyHost</Product>
@@ -53,6 +53,7 @@
     <Compile Include="..\..\legacy\src\SyHost.Commands.cs" Link="Shared\SyHost.Commands.cs" />
     <Compile Include="..\..\legacy\src\SyHost.Packs.cs" Link="Shared\SyHost.Packs.cs" />
     <Compile Include="..\..\legacy\src\SyHost.Profile.cs" Link="Shared\SyHost.Profile.cs" />
+    <Compile Include="..\..\legacy\src\SyHost.Effects.cs" Link="Shared\SyHost.Effects.cs" />
   </ItemGroup>
 
 </Project>

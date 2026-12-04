@@ -659,6 +659,9 @@ sealed partial class App
         }
         var frame = new string[H];
         for (int i = 0; i < H; i++) frame[i] = i < rows.Count ? PadV(rows[i], W) : Ps.Rep(" ", W);
+        // Gizli kod efekti (parlama, sarsıntı, piksel patlaması, başarım kutusu)
+        double ke = T() - KonamiAt;
+        if (ke >= 0 && ke < Fx.Length) frame = Fx.Apply(frame, W, ke, KonamiOx, KonamiOy, Lang.L("Başarım kazanıldı!"), Lang.L("Gizli kod · SyHost Craft"));
         return frame;
     }
 

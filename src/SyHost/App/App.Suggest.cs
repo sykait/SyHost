@@ -1,8 +1,8 @@
 // =====================================================================
-//  SyHost - komut önerileri (Tab), komutlar ekranı, Konami kodu ve pencere konumu
+//  SyHost - komut önerileri (Tab), komutlar ekranı, gizli yazı tipi ve pencere konumu
 //  Öneri mantığı iki sürümde ortak: legacy\src\SyHost.Commands.cs (Cmds).
 //  Terminal karşılığı: SyHost.ps1 Get-CurSuggest, Move-Suggest, Get-CmdUsageLine,
-//  Get-SuggestRows, Render-Commands, Konami-Check, Toggle-Craft, Record-WinPos.
+//  Get-SuggestRows, Render-Commands, Get-CurrentFace, Apply-Font, Record-WinPos.
 // =====================================================================
 namespace SyHost;
 
@@ -118,47 +118,18 @@ sealed partial class App
         return rows;
     }
 
-    // ---------- Konami kodu: ↑ ↑ ↓ ↓ ← → ← → B A ----------
-    static readonly ConsoleKey[] KonamiSeq =
-    {
-        ConsoleKey.UpArrow, ConsoleKey.UpArrow, ConsoleKey.DownArrow, ConsoleKey.DownArrow,
-        ConsoleKey.LeftArrow, ConsoleKey.RightArrow, ConsoleKey.LeftArrow, ConsoleKey.RightArrow, ConsoleKey.B, ConsoleKey.A,
-    };
-
     /// <summary>Harf tuşu: karaktere bakılır (klavye düzeni ya da tuş kodu gelmese de), değilse tuşun kendisi.</summary>
     static ConsoleKey LetterKey(ConsoleKeyInfo k) => k.KeyChar is >= 'a' and <= 'z' or >= 'A' and <= 'Z' ? (ConsoleKey)char.ToUpperInvariant(k.KeyChar) : k.Key;
 
-    void KonamiCheck(ConsoleKeyInfo k)
-    {
-        if (!Ps.In(Screen, "home", "server")) { KonamiKeys.Clear(); return; }
-        KonamiKeys.Add(LetterKey(k));
-        if (KonamiKeys.Count > KonamiSeq.Length) KonamiKeys.RemoveAt(0);
-        if (KonamiKeys.Count < KonamiSeq.Length) return;
-        for (int i = 0; i < KonamiSeq.Length; i++) if (KonamiKeys[i] != KonamiSeq[i]) return;
-        KonamiKeys.Clear();
-        // Sunucu ekranında B ve A giriş satırına yazıldı: geri al
-        if (Screen == "server" && InputText.EndsWith("ba", StringComparison.OrdinalIgnoreCase)) InputText = InputText.Substring(0, InputText.Length - 2);
-        ToggleCraft();
-    }
+    // ---------- Gizli yazı tipi (Ayarlar'daki gizli satırda kodla açılır, kalıcı) ----------
+    /// <summary>Kullanılacak yazı tipi: gizli yazı tipi seçiliyse ve kurulabildiyse SyHost Craft.</summary>
+    string CurrentFace() => Cfg.yaziTipi == "craft" && !TestMode && Fonts.EnsureCraft() ? Fonts.CraftFace : Fonts.Face;
 
-    /// <summary>Sürpriz yazı tipini aç / kapat (yalnızca bu oturum için).</summary>
-    void ToggleCraft()
+    void ApplyFont()
     {
-        bool on = !CraftOn;
-        if (!TestMode)
-        {
-            if (on && !Fonts.EnsureCraft()) { CraftMsg(Lang.L("Gizli yazı tipi açılamadı.")); return; }
-            short size = (short)(Cfg.yaziTipiBoyutu != 0 ? Cfg.yaziTipiBoyutu : 16);
-            Native.SetFont(on ? Fonts.CraftFace : Fonts.Face, size);
-            ResetFrame(); LastSize = "";
-        }
-        CraftOn = on;
-        CraftMsg(on ? Lang.L("Gizli yazı tipi açıldı! Geri dönmek için kodu tekrar gir.") : Lang.L("Normal yazı tipine dönüldü."));
-    }
-
-    void CraftMsg(string m)
-    {
-        if (Screen == "server") AddLog("ok", m); else ShowHomeMsg(m);
+        if (TestMode) return;
+        Native.SetFont(CurrentFace(), (short)(Cfg.yaziTipiBoyutu != 0 ? Cfg.yaziTipiBoyutu : 16));
+        ResetFrame(); LastSize = "";
     }
 
     // ---------- Pencere konumu ----------

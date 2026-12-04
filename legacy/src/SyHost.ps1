@@ -27,7 +27,7 @@ $AppRoot = [IO.Path]::GetFullPath($Root)
 if ($LaunchedByEnv) { try { Set-Location -LiteralPath $AppRoot; [Environment]::CurrentDirectory = $AppRoot } catch {} }
 # Testlerde pencere adı (ve tek kopya kilidi) değişebilir: açık olan gerçek SyHost'a dokunulmaz
 $Title   = if ($env:SYHOST_TEST_TITLE) { $env:SYHOST_TEST_TITLE } else { 'SyHost' }
-$Version = '1.1.1'
+$Version = '1.1.2'
 $VersionText = $Version
 $Edition = 'Terminal'
 # SyHost.exe (başlatıcı): kısayollar onu açar, kurulum onu kopyalar
@@ -473,7 +473,7 @@ $Log = New-Object System.Collections.Generic.List[object]
 $Scroll = 0; $Mode = 'log'; $ActivePack = 'normal'; $PackSel = 1
 $InputText = ''; $History = New-Object System.Collections.Generic.List[string]; $HistIdx = -1
 # Öneriler (Tab), komutlar ekranının sayfası, sürpriz yazı tipi (C#: App.State.cs)
-$SugSel = 0; $TabBase = $null; $TabLast = $null; $TabSel = 0; $CmdPage = 0; $CraftOn = $false
+$SugSel = 0; $TabBase = $null; $TabLast = $null; $TabSel = 0; $CmdPage = 0
 $SugMax = 7; $SugBg = "$E[48;2;28;28;32m"
 $Dirty = $true; $LastRender = [DateTime]::MinValue; $LastSize = ''; $WasVisible = $true; $HideTipShown = $false
 $PrevFrame = @()
@@ -1430,7 +1430,7 @@ function Complete-Input {
     $script:SugSel = 0
 }
 
-# ---------- Komut önerileri, komutlar ekranı, Konami kodu, pencere konumu (C#: App.Suggest.cs) ----------
+# ---------- Komut önerileri, komutlar ekranı, gizli yazı tipi, pencere konumu (C#: App.Suggest.cs) ----------
 # Öneri mantığı iki sürümde ortak: SyHost.Commands.cs ([SyHost.Cmds])
 function Get-CurSuggest([string]$text) { [SyHost.Cmds]::Suggest($text, $LangCode, [string[]]@($Players), [string[]]$PackKeys) }
 # ↑ ↓: birden fazla öneri görünürken öneriyi seçer (geçmişte gezinmiyorken)
@@ -1519,40 +1519,21 @@ function Render-Commands([int]$W, [int]$H) {
 # Yardımdaki kısa komutlar: ilk sekizi, seçili dilin adlarıyla
 function Help-Qol { $names = @(); foreach ($d in [SyHost.Cmds]::All) { if ($d.Group -eq 'kisa' -and $names.Count -lt 8) { $names += $d.Name($LangCode) } }; $names -join ' ' }
 
-# Konami kodu: ↑ ↑ ↓ ↓ ← → ← → B A (ana menüde ya da sunucu ekranında): sürpriz yazı tipi
-$KonamiSeq = @('UpArrow', 'UpArrow', 'DownArrow', 'DownArrow', 'LeftArrow', 'RightArrow', 'LeftArrow', 'RightArrow', 'B', 'A')
-$KonamiKeys = New-Object System.Collections.Generic.List[string]
 # Harf tuşu: karaktere bakılır (klavye düzeni ya da tuş kodu gelmese de), değilse tuşun kendisi (C#: LetterKey)
 function Letter-Key([ConsoleKeyInfo]$k) { $i = [int]$k.KeyChar; if (($i -ge 97 -and $i -le 122) -or ($i -ge 65 -and $i -le 90)) { [string][char]::ToUpperInvariant($k.KeyChar) } else { [string]$k.Key } }
-function Konami-Check([ConsoleKeyInfo]$k) {
-    if ($Screen -notin 'home', 'server') { $KonamiKeys.Clear(); return }
-    $KonamiKeys.Add((Letter-Key $k))
-    if ($KonamiKeys.Count -gt $KonamiSeq.Count) { $KonamiKeys.RemoveAt(0) }
-    if ($KonamiKeys.Count -lt $KonamiSeq.Count) { return }
-    for ($i = 0; $i -lt $KonamiSeq.Count; $i++) { if ($KonamiKeys[$i] -cne $KonamiSeq[$i]) { return } }
-    $KonamiKeys.Clear()
-    # Sunucu ekranında B ve A giriş satırına yazıldı: geri al
-    if ($Screen -eq 'server' -and $InputText.EndsWith('ba', [StringComparison]::OrdinalIgnoreCase)) { $script:InputText = $InputText.Substring(0, $InputText.Length - 2) }
-    Toggle-Craft
+# ---------- Gizli yazı tipi (Ayarlar'daki gizli satırda kodla açılır, kalıcı; C#: CurrentFace, ApplyFont) ----------
+# Gizli kod: kaçıncı adımda, ne zaman tamamlandı / yanlış girildi (T); patlamanın merkezi (logonun ortası)
+$KonamiPos = 0; $KonamiAt = -100.0; $KonamiFail = -100.0; $KonamiOx = 40; $KonamiOy = 30
+function Get-CurrentFace { if ($Cfg.yaziTipi -eq 'craft' -and -not $TestFrame -and (Install-CraftFont)) { 'SyHost Craft' } else { 'Cascadia Mono' } }
+function Apply-Font {
+    if ($TestFrame) { return }
+    [void][SyHost.Native]::SetFont((Get-CurrentFace), [int16]$(if ($Cfg.yaziTipiBoyutu) { $Cfg.yaziTipiBoyutu } else { 16 }))
+    Reset-Frame; $script:LastSize = ''
 }
-# Sürpriz yazı tipini aç / kapat (yalnızca bu oturum için)
-function Toggle-Craft {
-    $on = -not $CraftOn
-    if (-not $TestFrame) {
-        if ($on -and -not (Install-CraftFont)) { Craft-Msg (L 'Gizli yazı tipi açılamadı.'); return }
-        $size = [int16]$(if ($Cfg.yaziTipiBoyutu) { $Cfg.yaziTipiBoyutu } else { 16 })
-        [void][SyHost.Native]::SetFont($(if ($on) { 'SyHost Craft' } else { 'Cascadia Mono' }), $size)
-        Reset-Frame; $script:LastSize = ''
-    }
-    $script:CraftOn = $on
-    Craft-Msg $(if ($on) { (L 'Gizli yazı tipi açıldı! Geri dönmek için kodu tekrar gir.') } else { (L 'Normal yazı tipine dönüldü.') })
-}
-function Craft-Msg([string]$m) { if ($Screen -eq 'server') { Add-Log ok $m } else { Home-Msg $m } }
 
 # ---------- Tuşlar ----------
 function Handle-Key([ConsoleKeyInfo]$k) {
     Handle-KeyCore $k
-    Konami-Check $k
 }
 function Handle-KeyCore([ConsoleKeyInfo]$k) {
     $script:Dirty = $true
@@ -2023,7 +2004,7 @@ function Render-Home([int]$W, [int]$H) {
             ($c.soft + (L 'Sürüm     ') + $R + $c.text + "Minecraft $($sv.mc)  ·  $($LoaderName[$sv.loader]) $($sv.loaderSurum)" + $R),
             ($c.soft + (L 'Paket     ') + $R + $Bo + $PackColor[$pk] + (PackName $pk) + $R + $c.dim + (L '   ·   Java {0}   ·   dünya {1}' $sv.java $WorldSizeCache[$sv.id]) + $R),
             ($c.soft + (L 'Klasör    ') + $R + $c.dim + $sv.klasor + $R),
-            ($c.dim + (L 'Enter ile aç: sunucu kendiliğinden başlar.') + $c.dark + '  ·  ' + $R + $c.brass + $(if ($LangCode -eq 'tr') { 'G' } else { 'U' }) + $R + $c.dim + (L ' mod paketini güncelle') + $R + $c.dark + '  ·  ' + $R + $c.brass + 'P' + $R + $c.dim + (L ' profil') + $R)
+            ($c.brass + 'Enter' + $R + $c.dim + (L ' aç') + $R + $c.dark + '  ·  ' + $R + $c.brass + $(if ($LangCode -eq 'tr') { 'G' } else { 'U' }) + $R + $c.dim + (L ' mod paketini güncelle') + $R + $c.dark + '  ·  ' + $R + $c.brass + 'P' + $R + $c.dim + (L ' profil') + $R)
         ) ([Math]::Min($W, 90)))) { $rows.Add(' ' + $l) }
     } else {
         foreach ($l in (Card (L 'YENİ SUNUCU') @(
@@ -2777,6 +2758,9 @@ function Build-Frame([int]$W, [int]$H) {
         $line = if ($i -lt $rows.Count) { PadV $rows[$i] $W } else { ' ' * $W }
         $newFrame[$i] = $line
     }
+    # Gizli kod efekti (parlama, sarsıntı, piksel patlaması, başarım kutusu; SyHost.Effects.cs)
+    $ke = (T) - $KonamiAt
+    if ($ke -ge 0 -and $ke -lt [SyHost.Fx]::Length) { $newFrame = [SyHost.Fx]::Apply($newFrame, $W, $ke, $KonamiOx, $KonamiOy, (L 'Başarım kazanıldı!'), (L 'Gizli kod · SyHost Craft')) }
     @{ Frame = $newFrame; ShowCursor = $showCursor; CursorCol = $cursorCol }
 }
 # Kareyi konsola çiz: yalnızca değişen satırlar yazılır
@@ -3018,6 +3002,10 @@ if ($TestFrame) {
             }
             if (Test-ScnHas $TestSt 'settings') {
                 $SetSel = Get-ScnInt $TestSt.settings 'sel'; $SetNote = Get-ScnStr $TestSt.settings 'note'; $SetNoteCol = Get-ScnColor (Get-ScnStr $TestSt.settings 'noteCol')
+                # Gizli kod: kaçıncı adımda, ne zaman tamamlandı / yanlış girildi (senaryonun t'sine göre)
+                $KonamiPos = Get-ScnInt $TestSt.settings 'konamiPos'
+                if (Test-ScnHas $TestSt.settings 'konamiAt') { $KonamiAt = [double]$TestSt.settings.konamiAt }
+                if (Test-ScnHas $TestSt.settings 'konamiFail') { $KonamiFail = [double]$TestSt.settings.konamiFail }
             }
             if (Test-ScnHas $TestSt 'uninstall') {
                 $UnItems = New-Object System.Collections.Generic.List[object]
@@ -3085,6 +3073,8 @@ Set-WindowIcon
 Invoke-PortableStartup
 Init-Tables
 # Pencere, taşınan pencere.json'daki konuma da yerleşebilsin (C#: SetUiMode, PortableStartup'tan sonra)
+# Gizli yazı tipi seçiliyse (Portable.ps1 yüklendikten sonra kurulabilir)
+if ($Cfg.yaziTipi -eq 'craft') { Apply-Font }
 # Her açılışta ekranın tam ortasında (sonra istediğin yere taşıyabilirsin)
 $Win.buyukX = $null; $Win.buyukY = $null
 Set-UiMode 'buyuk' -NoSave

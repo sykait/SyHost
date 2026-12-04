@@ -76,8 +76,8 @@ Modrinth の Modpack（`.mrpack`）を選ぶだけで、必要な Java、MOD ロ
 
 | 版 | ファイル | 対象 |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.1.1.exe`** | **すべての方へ（おすすめ）。** C# で書かれた新しい版です。 |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.1.exe` | 同じアプリの以前からある PowerShell 版（Windows に標準で入っている PowerShell で動きます）。スクリプトを読んでみたい方向けです。 |
+| **SyHost Modern (C#)** | **`SyHost-1.1.2.exe`** | **すべての方へ（おすすめ）。** C# で書かれた新しい版です。 |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.1.2.exe` | 同じアプリの以前からある PowerShell 版（Windows に標準で入っている PowerShell で動きます）。スクリプトを読んでみたい方向けです。 |
 
 SyHost Modern と SyHost Legacy は見た目も動きも同じで、違うのは画面のバージョン行に `C#` か `Terminal` と出ることだけです。
 同じフォルダーで同じファイルを使うので、あとから乗り換えることもできます。どちらもファイルはひとつだけで、
@@ -476,7 +476,7 @@ SyHost にはまだコード署名がないため、初回は SmartScreen が警
 ファイルとして慎重に扱うこともあります。SyHost が検出された場合は:
 
 1. 本物のファイルか確認してください。SHA-256 がリリースノートの最後の値と一致する必要があります
-   （PowerShell で `Get-FileHash .\SyHost-1.1.1.exe`）。
+   （PowerShell で `Get-FileHash .\SyHost-1.1.2.exe`）。
 2. 誤検出としてメーカーに報告してください。Microsoft Defender の場合:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission)（「誤って検出された」）。
 3. ほかの人にも分かるよう、GitHub に issue を立ててください。
@@ -514,7 +514,7 @@ NeoForge・Forge・Fabric 用の Modrinth `.mrpack` パックです。パック�
 ダウンロードします。
 
 **どちらの版をダウンロードすればいい？**
-SyHost Modern の `SyHost-1.1.1.exe` です。SyHost Legacy (Terminal) は PowerShell スクリプトを読んでみたい方のための、同じアプリです。
+SyHost Modern の `SyHost-1.1.2.exe` です。SyHost Legacy (Terminal) は PowerShell スクリプトを読んでみたい方のための、同じアプリです。
 
 **Mac / Linux は？**
 Windows 10 / 11 専用です。

@@ -219,7 +219,7 @@ sealed partial class App
         try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.High; } catch { }
         Native.DpiAware();
         LoadConfig();
-        Native.SetFont(Fonts.Face, (short)(Cfg.yaziTipiBoyutu != 0 ? Cfg.yaziTipiBoyutu : 16));
+        Native.SetFont(CurrentFace(), (short)(Cfg.yaziTipiBoyutu != 0 ? Cfg.yaziTipiBoyutu : 16));
         PortableStartup();
         InitTables();
 

@@ -133,9 +133,10 @@ sealed partial class App
     public string TabBase, TabLast;
     public int TabSel;
     public int CmdPage;                 // komutlar ekranının sayfası
-    // Konami kodu (↑ ↑ ↓ ↓ ← → ← → B A): sürpriz yazı tipi
-    public List<ConsoleKey> KonamiKeys = new();
-    public bool CraftOn;
+    // Gizli kod (Ayarlar'daki gizli satırda ↑ ↑ ↓ ↓ ← → ← → B A Enter): kaçıncı adımda, ne zaman tamamlandı / yanlış girildi (T())
+    public int KonamiPos;
+    public double KonamiAt = -100, KonamiFail = -100;
+    public int KonamiOx = 40, KonamiOy = 30;   // patlamanın merkezi: logonun ortası
     public bool Dirty = true;
     public DateTime LastRender = DateTime.MinValue;
     public string LastSize = "";

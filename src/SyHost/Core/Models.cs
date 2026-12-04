@@ -35,6 +35,10 @@ public sealed class Settings
     public bool? kisayolBaslat { get; set; }
     /// <summary>SyHost yazı tipini bu kullanıcıya kendisi kurdu mu? (kaldırırken silinir)</summary>
     public bool? yaziTipiKuruldu { get; set; }
+    /// <summary>Gizli kod girildi mi? (Ayarlar'da yazı tipi satırı görünür)</summary>
+    public bool? gizliKod { get; set; }
+    /// <summary>Yazı tipi: null ya da "" Cascadia Mono, "craft" SyHost Craft (gizli kodla açılır)</summary>
+    public string yaziTipi { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement> Extra { get; set; }
 }
 

@@ -14,6 +14,7 @@ $SettingRows = @(
     [pscustomobject]@{ Key = 'masaustu'; Group = 'GENEL'; Label = 'Masaüstü kısayolu'; Help = 'Enter ile aç ya da kapat.' }
     [pscustomobject]@{ Key = 'baslat'; Group = 'GENEL'; Label = 'Başlat menüsü kısayolu'; Help = 'Enter ile aç ya da kapat.' }
     [pscustomobject]@{ Key = 'yazi'; Group = 'GENEL'; Label = 'Yazı boyutu'; Help = '← → ile ayarla. Pencere yeni boyuta göre büyür ya da küçülür.' }
+    [pscustomobject]@{ Key = 'font'; Group = 'GENEL'; Label = 'Yazı tipi'; Help = 'Gizli kodla açılan yazı tipi. ← → ile Cascadia Mono ile SyHost Craft arasında geç.' }
     [pscustomobject]@{ Key = 'arkadas'; Group = 'SUNUCU'; Label = 'Arkadaş bağlantısı (playit)'; Help = 'Arkadaşlarının internetten bağlanması için. Enter ile kur ya da yeniden bağla.' }
     [pscustomobject]@{ Key = 'java'; Group = 'SUNUCU'; Label = 'Java'; Help = "Bulunan Java sürümleri. Enter ile Java 21'i SyHost klasörüne indir." }
     [pscustomobject]@{ Key = 'oyuncu'; Group = 'SUNUCU'; Label = 'Maksimum oyuncu'; Help = 'Yeni kurulan sunucular için. ← → ile ayarla.' }
@@ -22,7 +23,10 @@ $SettingRows = @(
     [pscustomobject]@{ Key = 'cokme'; Group = 'SUNUCU'; Label = 'Çökerse yeniden başlat'; Help = 'Sunucu beklenmedik şekilde kapanırsa 10 saniye sonra yeniden açılır.' }
     [pscustomobject]@{ Key = 'ac'; Group = 'SYHOST'; Label = 'Klasörü aç'; Help = "SyHost klasörünü Explorer'da açar." }
     [pscustomobject]@{ Key = 'kaldir'; Group = 'SYHOST'; Label = "SyHost'u kaldır"; Help = 'Kısayolları ve klasör dışındaki izleri kaldırır; istersen klasörü de siler.' }
+    [pscustomobject]@{ Key = 'gizli'; Group = 'SYHOST'; Label = ''; Help = '' }   # boş görünen gizli satır: kod burada girilir
 )
+# Görünen satırlar: yazı tipi satırı yalnızca gizli kod girildiyse (C#: VisibleSettings)
+function Get-VisibleSettings { , @($SettingRows | Where-Object { $_.Key -cne 'font' -or $Cfg.gizliKod -eq $true }) }
 
 # ---------- Yavaş sorgular için önbellek ----------
 # C# sürümü Java'yı (4 sürüm) ve iki kısayolu her karede sorar. PowerShell'de bu her karede diske gider ve
@@ -45,7 +49,7 @@ function Get-SettingsCache {
 function Reset-SettingsCache { $script:SetCache = $null }
 
 function Open-Settings {
-    $script:SetSel = 0; $script:SetNote = $null
+    $script:SetSel = 0; $script:SetNote = $null; $script:KonamiPos = 0
     $script:Screen = 'settings'
     Reset-SettingsCache
     Reset-Frame
@@ -86,6 +90,7 @@ function SettingValue([string]$key) {
         'sakla' { return $c.text + $Cfg.saklanacakYedek + $R + $c.dark + '   ‹ ›' + $R }
         'cokme' { return OnOff ([bool]$Cfg.cokerseYenidenBaslat) }
         'ac' { return $c.dim + $AppRoot + $R }
+        'font' { return $c.text + $(if ($Cfg.yaziTipi -eq 'craft') { 'SyHost Craft' } else { 'Cascadia Mono' }) + $R + $c.dark + '   ‹ ›' + $R }
     }
     ''
 }
@@ -94,21 +99,28 @@ function Render-Settings([int]$W, [int]$H) {
     $rows = New-Object System.Collections.Generic.List[string]
     $rows.Add('')
     $rows.Add('  ' + $Bo + $c.brass + (L 'AYARLAR') + $R + '   ' + (VersionLine))
+    $vis = Get-VisibleSettings
+    $script:SetSel = [Math]::Min($SetSel, $vis.Count - 1)
     $group = $null
-    for ($i = 0; $i -lt $SettingRows.Count; $i++) {
-        $s = $SettingRows[$i]
+    for ($i = 0; $i -lt $vis.Count; $i++) {
+        $s = $vis[$i]
         if ($s.Group -cne $group) { $group = $s.Group; $rows.Add(''); $rows.Add((Rule (L $group) $W)) }
         $sel = $i -eq $SetSel
+        # Gizli satır: boş görünür (arka plandaki yıldızlar geçer); üstüne gelince silik üç nokta
+        if ($s.Key -ceq 'gizli') { $rows.Add($(if ($sel) { '    ' + $c.dark + '· · ·' + $R } else { '' })); continue }
         $label = if ($s.Key -ceq 'kaldir') { $(if ($sel) { $Bo + $c.red } else { $c.red }) + (L $s.Label) } else { $(if ($sel) { $Bo + $c.text } else { $c.soft }) + (L $s.Label) }
         $line = '  ' + $(if ($sel) { $c.brass + $Bo + '❯' } else { ' ' }) + $R + ' ' + (PadV $label 30) + '  ' + (SettingValue $s.Key)
         $rows.Add($(if ($sel) { SelLine $line $W } else { $line }))
     }
     $rows.Add('')
-    $cur = $SettingRows[$SetSel]
-    $lines = New-Object System.Collections.Generic.List[string]
-    foreach ($l in (WordWrap (L $cur.Help) ([Math]::Min($W, 90) - 6))) { $lines.Add($c.soft + $l + $R) }
-    if ($null -ne $SetNote) { foreach ($l in (WordWrap $SetNote ([Math]::Min($W, 90) - 6))) { $lines.Add($SetNoteCol + $l + $R) } }
-    foreach ($l in (Card (Up (L $cur.Label)) $lines ([Math]::Min($W, 90)))) { $rows.Add(' ' + $l) }
+    $cur = $vis[$SetSel]
+    if ($cur.Key -ceq 'gizli') { Secret-Rows $rows $W }
+    else {
+        $lines = New-Object System.Collections.Generic.List[string]
+        foreach ($l in (WordWrap (L $cur.Help) ([Math]::Min($W, 90) - 6))) { $lines.Add($c.soft + $l + $R) }
+        if ($null -ne $SetNote) { foreach ($l in (WordWrap $SetNote ([Math]::Min($W, 90) - 6))) { $lines.Add($SetNoteCol + $l + $R) } }
+        foreach ($l in (Card (Up (L $cur.Label)) $lines ([Math]::Min($W, 90)))) { $rows.Add(' ' + $l) }
+    }
 
     while ($rows.Count -lt $H - 2) { $rows.Add('') }
     Update-Sky $W $H 0.07 1 $false 0.75
@@ -118,9 +130,47 @@ function Render-Settings([int]$W, [int]$H) {
     , $rows
 }
 
+# Gizli satır seçiliyken: SYHOST logosu (her doğru tuşta parlar) ve kodun tuşları (doğru basılanlar yanar)
+function Secret-Rows($rows, [int]$W) {
+    $now = T
+    $exploding = ($now - $KonamiAt -ge 0 -and $now - $KonamiAt -lt 2.4)
+    $shine = if ($KonamiPos -gt 0) { $KonamiPos / [SyHost.Fx]::Konami.Length * ($LogoW + 16) - 8 } else { -100 }
+    $script:KonamiOy = $rows.Count + 3; $script:KonamiOx = 4 + [Math]::Floor($LogoW / 2)
+    $logo = Render-Logo 1.0 $shine
+    foreach ($lg in $logo) { $rows.Add($(if ($exploding) { '' } else { '    ' + $lg })) }
+    $rows.Add('')
+    $fe = $now - $KonamiFail
+    $fail = ($fe -ge 0 -and $fe -lt 0.5)
+    $seq = if ($fail) { ' ' * [int]([Math]::Abs([Math]::Sin($fe * 50)) * 2) } else { '' }
+    $shown = [SyHost.Fx]::KonamiShown
+    for ($i = 0; $i -lt $shown.Length; $i++) {
+        $seq += $(if ($fail) { $c.red + $Bo } elseif ($i -lt $KonamiPos) { $c.brass + $Bo } else { $c.dark }) + $shown[$i] + $R + $(if ($i -lt $shown.Length - 1) { '  ' } else { '' })
+    }
+    $rows.Add('    ' + $seq)
+    if ($Cfg.gizliKod -eq $true -and -not $exploding) { $rows.Add(''); $rows.Add('    ' + $c.green + (L 'Gizli yazı tipi açık. GENEL → Yazı tipi satırından değiştirebilirsin.') + $R) }
+}
+# Gizli satırda tuşlar: Esc satırdan çıkar, diğerleri kodu yazar
+function Secret-Key([ConsoleKeyInfo]$k) {
+    if ($k.Key -eq 'Escape') { $script:SetSel = [Math]::Max(0, $SetSel - 1); $script:KonamiPos = 0; return }
+    $rr = [SyHost.Fx]::KonamiStep($KonamiPos, (Letter-Key $k))
+    if ($rr -lt 0) { $script:KonamiPos = 0; $script:KonamiFail = T; return }
+    $script:KonamiPos = $rr
+    if ($rr -lt [SyHost.Fx]::Konami.Length) { return }
+    # Tamam: efekt, yazı tipi açılır ve kalıcı olur
+    $script:KonamiPos = 0; $script:KonamiAt = T
+    # Yazı tipi satırı ilk kez görünür (üstte): seçim gizli satırda kalsın, kayıp "kaldır"a gelmesin
+    if ($Cfg.gizliKod -ne $true) { $script:SetSel++ }
+    $Cfg | Add-Member -NotePropertyName gizliKod -NotePropertyValue $true -Force
+    $Cfg | Add-Member -NotePropertyName yaziTipi -NotePropertyValue 'craft' -Force
+    $null = Save-Config
+    Apply-Font
+}
+
 function Handle-SettingsKey([ConsoleKeyInfo]$k, [bool]$ctrl) {
-    $n = $SettingRows.Count
-    $key = $SettingRows[$SetSel].Key
+    $vis = Get-VisibleSettings
+    $n = $vis.Count
+    $key = $vis[[Math]::Min($SetSel, $n - 1)].Key
+    if ($key -ceq 'gizli') { Secret-Key $k; return }
     switch ($k.Key) {
         'UpArrow' { $script:SetSel = ($SetSel + $n - 1) % $n; $script:SetNote = $null; return }
         'DownArrow' { $script:SetSel = ($SetSel + 1) % $n; $script:SetNote = $null; return }
@@ -145,7 +195,7 @@ function SettingAdjust([string]$key, [int]$d) {
         'yazi' {
             $Cfg.yaziTipiBoyutu = [Math]::Max(10, [Math]::Min(36, $(if ($Cfg.yaziTipiBoyutu) { [int]$Cfg.yaziTipiBoyutu } else { 16 }) + $d))
             $null = Save-Config
-            [void][SyHost.Native]::SetFont('Cascadia Mono', [int16]$Cfg.yaziTipiBoyutu)
+            [void][SyHost.Native]::SetFont((Get-CurrentFace), [int16]$Cfg.yaziTipiBoyutu)
             Reset-Frame
             return
         }
@@ -153,6 +203,7 @@ function SettingAdjust([string]$key, [int]$d) {
         'yedek' { $Cfg.otomatikYedekSaat = [Math]::Max(0, [Math]::Min(24, [int][Math]::Round([double]$Cfg.otomatikYedekSaat) + $d)); $null = Save-Config; return }
         'sakla' { $Cfg.saklanacakYedek = [Math]::Max(1, [Math]::Min(100, [int]$Cfg.saklanacakYedek + $d)); $null = Save-Config; return }
         'cokme' { $Cfg.cokerseYenidenBaslat = -not [bool]$Cfg.cokerseYenidenBaslat; $null = Save-Config; return }
+        'font' { $Cfg | Add-Member -NotePropertyName yaziTipi -NotePropertyValue $(if ($Cfg.yaziTipi -eq 'craft') { '' } else { 'craft' }) -Force; $null = Save-Config; Apply-Font; return }
         'masaustu' { SettingEnter $key; return }
         'baslat' { SettingEnter $key; return }
     }
@@ -184,6 +235,7 @@ function SettingEnter([string]$key) {
         'yedek' { SettingAdjust $key 1; return }
         'sakla' { SettingAdjust $key 1; return }
         'cokme' { SettingAdjust $key 1; return }
+        'font' { SettingAdjust $key 1; return }
         'ac' { if (-not $TestFrame) { try { Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $AppRoot + '"') } catch {} }; return }
         'kaldir' { $null = Start-Uninstall; return }
     }
