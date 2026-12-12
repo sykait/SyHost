@@ -5,7 +5,7 @@
 #  İlerlemeyi $sync'e yazar; ne olursa olsun en sonda $sync.Done = $true olur (ekran "kuruluyor"da takılı kalmaz).
 #  Ekran metinleri: Begin-Install bu dosyadaki L anahtarlarını ana iş parçacığında çevirip $tt ile verir.
 # =====================================================================
-param($sync, $info, $target, $worldName, $voiceHost, $maxPlayers, $motd, $dataDir, $tt)
+param($sync, $info, $target, $worldName, $voiceHost, $maxPlayers, $motd, $dataDir, $tt, $worldOpts)
 $zip = $null; $cur = 0
 try {
     $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
@@ -146,6 +146,8 @@ try {
     # 6 Son ayarlar
     $cur = 6; Step 6 1
     $props = [ordered]@{ 'motd' = $motd; 'level-name' = 'world'; 'max-players' = "$maxPlayers"; 'online-mode' = 'true'; 'difficulty' = 'normal'; 'spawn-protection' = '0'; 'view-distance' = '10'; 'simulation-distance' = '8'; 'allow-flight' = 'true'; 'server-port' = '25565'; 'enable-command-block' = 'true' }
+    # Yeni dünya ayarları (sihirbaz): "anahtar=değer;anahtar=değer"; aynı anahtar varsa onun yerine geçer
+    foreach ($kv in ([string]$worldOpts -split ';')) { $eq = $kv.IndexOf('='); if ($eq -gt 0) { $props[$kv.Substring(0, $eq)] = $kv.Substring($eq + 1) } }
     $pf = [IO.Path]::Combine($target, 'server.properties')
     $lines = New-Object System.Collections.Generic.List[string]
     if ([IO.File]::Exists($pf) -or [IO.Directory]::Exists($pf)) { foreach ($ln in [IO.File]::ReadAllLines($pf)) { $lines.Add($ln) } }

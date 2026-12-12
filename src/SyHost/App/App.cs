@@ -221,6 +221,7 @@ sealed partial class App
         LoadConfig();
         Native.SetFont(CurrentFace(), (short)(Cfg.yaziTipiBoyutu != 0 ? Cfg.yaziTipiBoyutu : 16));
         PortableStartup();
+        CleanImportTemp();   // yarım kalmış içe aktarmalardan kalan geçici paketler
         InitTables();
 
         Native.PrepareConsole();
@@ -310,8 +311,9 @@ sealed partial class App
                     AddLog("warn", Lang.L("Sunucu 2 dakikadır kapanmıyor. Zorla kapatmak için 'zorla' yaz.")); StopSentAt = null;
                 }
 
-                // Yedek ve kurulum
+                // Yedek, optimizasyon ve kurulum
                 CheckBackup();
+                PollOptimize();
                 if (Screen == "server")
                 {
                     double autoH = Cfg.otomatikYedekSaat;
@@ -522,6 +524,15 @@ sealed partial class App
             foreach (var sv in i.GetProperty("Saves").EnumerateArray()) info.Saves.Add(sv.GetString());
             Wiz = new WizardState { Step = wz.GetProperty("step").GetString(), Info = info, Name = wz.GetProperty("name").GetString(), WorldSel = wz.GetProperty("worldSel").GetInt32() };
             if (Has(wz, "worldSrc", out v)) Wiz.WorldSrc = v.GetString();
+            if (Has(wz, "world", out var wo))
+            {
+                if (Has(wo, "seed", out v)) Wiz.World.Seed = v.GetString();
+                if (Has(wo, "type", out v)) Wiz.World.Type = v.GetInt32();
+                if (Has(wo, "diff", out v)) Wiz.World.Diff = v.GetInt32();
+                if (Has(wo, "mode", out v)) Wiz.World.Mode = v.GetInt32();
+                if (Has(wo, "hard", out v)) Wiz.World.Hard = v.GetBoolean();
+                if (Has(wo, "field", out v)) Wiz.World.Field = v.GetInt32();
+            }
             if (Has(wz, "note", out v)) Wiz.Note = v.GetString();
             if (Has(wz, "shaders", out v)) foreach (var x in v.EnumerateArray()) Wiz.Shaders.Add(x.GetString());
             if (Has(wz, "resources", out v)) foreach (var x in v.EnumerateArray()) Wiz.Resources.Add(x.GetString());

@@ -61,7 +61,7 @@ static class Installer
 
     /// <summary>Terminal: InstallJob.ps1 (Install.ps1): sunucuyu kurar. Arka plan iş parçacığında çağrılır,
     /// ilerlemeyi sync'e yazar, bitince sync.Done = true yapar. Hata olursa sync.Error doldurulur.</summary>
-    public static void Run(InstallSync sync, PackInfo info, string target, string worldName, string voiceHost, int maxPlayers, string motd, string dataDir)
+    public static void Run(InstallSync sync, PackInfo info, string target, string worldName, string voiceHost, int maxPlayers, string motd, string dataDir, string worldOpts = "")
     {
         int cur = 0;
         void Step(int i, int st) { if (i >= 0 && i < sync.Steps.Count) sync.Steps[i].S = st; if (st == 1) cur = i; }
@@ -153,12 +153,19 @@ static class Installer
 
             // 6 Son ayarlar
             cur = 6; Step(6, 1);
-            WriteProperties(Path.Combine(target, "server.properties"), new (string, string)[]
+            var props = new List<(string, string)>
             {
                 ("motd", motd), ("level-name", "world"), ("max-players", Ps.S(maxPlayers)), ("online-mode", "true"), ("difficulty", "normal"),
                 ("spawn-protection", "0"), ("view-distance", "10"), ("simulation-distance", "8"), ("allow-flight", "true"),
                 ("server-port", "25565"), ("enable-command-block", "true"),
-            });
+            };
+            // Yeni dünya ayarları (sihirbaz): "anahtar=değer;anahtar=değer"; aynı anahtar varsa onun yerine geçer
+            foreach (string kv in (worldOpts ?? "").Split(';'))
+            {
+                int eq = kv.IndexOf('=');
+                if (eq > 0) props.Add((kv.Substring(0, eq), kv.Substring(eq + 1)));
+            }
+            WriteProperties(Path.Combine(target, "server.properties"), props.ToArray());
             File.WriteAllText(Path.Combine(target, "eula.txt"), "eula=true\r\n", Encoding.ASCII);   // Set-Content -Encoding ASCII
             // Minecraft'ın sunucu listesinde görünen simge: paket kendi simgesini getirmediyse SyHost'unki (64x64)
             string icon = Path.Combine(target, "server-icon.png");

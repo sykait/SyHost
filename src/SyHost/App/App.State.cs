@@ -286,6 +286,8 @@ sealed class WizardState
     public PackInfo Info;
     public string WorldSrc;         // kendi dünyan (level.dat ya da .zip)
     public List<string> Shaders = new(), Resources = new();
+    public WorldOpts World = new WorldOpts();   // yeni dünya ayarları (tohum, tür, zorluk, mod, hardcore)
+    public string TempPack;         // içe aktarmadan üretilen geçici .mrpack (sihirbazdan çıkınca silinir)
     public PackJob Post;            // kurulumdan sonraki adımlar (SyHost.Packs.cs)
     public int PostBase;            // Sync.Steps içinde bu adımların başladığı sıra
     public ServerEntry Server;      // güncellenen sunucu

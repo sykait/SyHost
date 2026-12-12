@@ -145,9 +145,13 @@ C:\Users\<name>\SyHost\
 
 ## Your first server
 
-1. Download a modpack from [Modrinth](https://modrinth.com/modpacks) as an **`.mrpack`** file.
-2. In the main menu choose **Add a new server** (or press `+`) and pick the file.
-3. Give the server a name, then choose the world: the pack's ready-made world (if it has one), a brand new world, or
+1. Get a modpack: a [Modrinth](https://modrinth.com/modpacks) **`.mrpack`** file, a **CurseForge or Prism `.zip`**
+   exported **together with its mods**, or a **ready server folder** that has a `mods` folder (your own server or a server pack).
+2. In the main menu choose **Add a new server** (or press `+`), pick where it comes from and choose the file or folder.
+   SyHost reads the Minecraft and mod loader versions itself; mods that only work on a player's PC are left out.
+   (SyHost never downloads from CurseForge: export the profile with its mods.)
+3. Give the server a name, then choose the world: the pack's ready-made world (if it has one), a brand new world
+   (you can set the **seed, world type, difficulty, game mode and hardcore** right there), or
    **your own world** (the `level.dat` in its folder, or a `.zip`).
 4. Optionally add **shader packs and resource packs** (`.zip`). They run on the players' PCs; SyHost puts them in the
    server folder (`shaderpacks`, `resourcepacks`) so you can send them to your friends from there.
@@ -180,6 +184,11 @@ Minecraft's server list and how it plays. A live preview shows the list entry as
 - **Online mode:** turn it off and friends without an original Minecraft can join too. Then anyone can join with any
   name, so turning on the **whitelist** is recommended; you can add and remove names right there.
 - **Max players, difficulty, game mode, PvP, view distance.**
+- **World rules:** animal, monster and villager spawning, command blocks, flying, Nether, structures, spawn protection.
+  The seed and world type are shown but can't change after the world exists.
+- **Close when empty:** off by default. Choose after how many minutes without players the server closes by itself and
+  frees its RAM (friends can't join while it is closed; type `start`).
+- **Give back idle RAM:** on by default. A quiet server hands the memory it doesn't use back to Windows.
 
 The name in the list (for example "create") is typed by each player in their own Minecraft; a server can't change it.
 Changes are saved when you leave the screen. If the server is running, SyHost asks whether to restart it now.
@@ -203,8 +212,15 @@ found automatically.
 
 At the top you see the status, the players, the active performance pack, the RAM and CPU the server uses, whether
 your friends can reach it and how much memory your PC has free. The bar under it says **SERVER ONLINE** and shows
-the address for your friends. The console shows only what matters (joins, leaves, chat, errors and SyHost's own
-messages); **F5** switches to every log line. Type commands at the bottom.
+the address for your friends. The console shows what matters (joins, leaves, chat, warnings, errors and SyHost's own
+messages); **F5** adds every technical log line. Type commands at the bottom.
+
+**Warnings and errors.** The line above the console has three filters: **General**, **Warnings** and **Errors**
+(all on at the start; the numbers are how many there are). **Ctrl+1 / Ctrl+2 / Ctrl+3** switch one on or off,
+**F8** steps through the ready-made combinations. Known problems (a mod that failed to load, not enough RAM, a port
+that is already in use...) are shown as a plain sentence with a **"What to do"** hint; the server's own line stays in F5.
+Repeated warnings collapse into one line (`×3`). **Ctrl+E** opens the full details of the latest warning or error,
+including the stack trace; **← →** moves between them.
 
 ### Keys
 
@@ -220,10 +236,15 @@ messages); **F5** switches to every log line. Type commands at the bottom.
 | **F3** | Server: choose a performance pack |
 | **F4** | Server: mini mode in the corner of the screen / full size |
 | **F5** | Server: simple / detailed console |
+| **F7** | Server: server profile (like **P** on a server in the main menu) |
+| **F8** | Server: console filter combinations (mini mode: details of the latest warning or error) |
+| **Ctrl+1** · **Ctrl+2** · **Ctrl+3** | Server: show / hide General, Warnings, Errors |
+| **Ctrl+E** | Server: details of the latest warning or error |
 | **F6** | Server: pin or unpin the mini window on top of other windows (pinned by default) |
 | **F10** | Main menu: quit. Server: close (see below) |
 | **Ctrl+Alt+K** | Mini / full size from anywhere, even in the game (while a server is open) |
 | **Ctrl+Alt+G** | Hide / show SyHost, from anywhere |
+| **G** / **U** | Main menu: update the modpack of the selected server |
 | **PgUp PgDn Home End** | Server: scroll the console |
 | **↑ ↓**, **Tab** | Server: earlier commands, complete commands and player names |
 
@@ -235,6 +256,9 @@ saving the world by itself.
 
 **Mini mode** (F4) is a small window in the corner of the screen with the status, the players, RAM and CPU and the
 latest events. It is pinned on top of other windows, so you can see it while you play; F6 unpins it and pins it again.
+You can type commands there too: up to three suggestions appear above the line, `commands` lists them page by page.
+Warnings and errors are shown in full (wrapped, not cut off); the counters `▲2 ◆1` in the top strip show how many there
+are, and **F8** (or **Ctrl+E**) opens the details.
 
 <img src="docs/images/screens/mini-en.png" width="434" alt="Mini mode in the corner of the screen">
 
@@ -265,6 +289,7 @@ with its description, and `help <command>` explains one.
 | `force` | Stop a server that doesn't respond |
 | `op <name>` · `unop <name>` | Make a player an admin (op) or take it back |
 | `update` | Look for a new version of the modpack and install it (server stopped) |
+| `optimize` · `optimize install` · `optimize undo` | Suggest RAM and speed mods (FerriteCore, ModernFix, Lithium) for this server; install them (server stopped) or take them out again. In Turkish the words are `kur` and `geri`; they work in every language |
 | `commands` · `help <command>` | All commands with descriptions / explain one command |
 | `profile` | Description, icon, online mode, whitelist and game settings (like F7) |
 | `menu` · `exit` | Back to the main menu / quit SyHost (the server stops safely) |

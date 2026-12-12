@@ -56,6 +56,9 @@
     <Compile Include="..\..\legacy\src\SyHost.Effects.cs" Link="Shared\SyHost.Effects.cs" />
     <Compile Include="..\..\legacy\src\SyHost.Console.cs" Link="Shared\SyHost.Console.cs" />
     <Compile Include="..\..\legacy\src\SyHost.Ram.cs" Link="Shared\SyHost.Ram.cs" />
+    <Compile Include="..\..\legacy\src\SyHost.World.cs" Link="Shared\SyHost.World.cs" />
+    <Compile Include="..\..\legacy\src\SyHost.Import.cs" Link="Shared\SyHost.Import.cs" />
+    <Compile Include="..\..\legacy\src\SyHost.Modrinth.cs" Link="Shared\SyHost.Modrinth.cs" />
   </ItemGroup>
 
 </Project>

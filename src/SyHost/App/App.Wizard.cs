@@ -59,6 +59,13 @@ sealed partial class App
             if (!unsupported && p != null && p.StartsWith("mods/", StringComparison.OrdinalIgnoreCase)) mods++;
             if (unsupported) clientOnly++;
         }
+        // Başka kaynaktan çevrilen paket (SyHost.Import.cs): modlar overrides içinde, sayılar indekste
+        JsonElement sy = WizProp(idx, "syhost");
+        if (sy.ValueKind == JsonValueKind.Object)
+        {
+            if (sy.TryGetProperty("mods", out JsonElement sm) && sm.TryGetInt32(out int smn)) mods = smn;
+            if (sy.TryGetProperty("clientOnly", out JsonElement sc) && sc.TryGetInt32(out int scn)) clientOnly = scn;
+        }
         string mc = WizStr(WizProp(deps, "minecraft"));
         return new PackInfo
         {
@@ -130,16 +137,10 @@ sealed partial class App
     // ---------- Sihirbazı başlat (Start-Wizard) ----------
     private partial void StartWizard()
     {
-        string path = Native.PickFile(Lang.L("Kurulacak modpack dosyasını seç (.mrpack)"), Lang.L("Modrinth paketi (*.mrpack)|*.mrpack"));
-        ResetFrame();
-        if (string.IsNullOrEmpty(path)) { ShowHomeMsg(Lang.L("Dosya seçilmedi.")); return; }
-        PackInfo info;
-        try { info = ReadPack(path); }
-        catch (Exception ex) { ShowHomeMsg(Lang.L("Paket okunamadı: {0}", ex.Message)); return; }
-        if (Ps.Eq(info.Loader, "quilt")) { ShowHomeMsg(Lang.L("Quilt paketleri henüz desteklenmiyor (NeoForge, Forge, Fabric destekleniyor).")); return; }
-        // Adı olmayan pakette PowerShell sürümü Enter'da çöker; burada boş isimle başlar
-        Wiz = new WizardState { Step = "isim", Mode = "kur", Info = info, Name = info.Name ?? "", WorldSel = 0, Sync = null, Job = null, Target = null };
+        // Önce kaynak seçilir (Modrinth paketi, CurseForge/Prism .zip, hazır klasör); sonra isim adımı başlar
+        Wiz = new WizardState { Step = "kaynak", Mode = "kur", Name = "", WorldSel = 0, Sync = null, Job = null, Target = null };
         Screen = "wizard";
+        ResetFrame();
     }
 
     // ---------- Dünya seçenekleri (Wizard-WorldOptions) ----------
@@ -166,6 +167,13 @@ sealed partial class App
 
     const string OwnWorld = "*kendi*";
 
+    // Seçilen seçenek "Yepyeni bir dünya oluştur" mu? (paketteki dünya ve kendi dünyan değil)
+    bool WizNewWorld(WizardState w) => WizOptAt(WizardWorldOptions(), w.WorldSel).Value == "";
+
+    // Özet satırı: "tohum: 1234 · Düz · Zor · Yaratıcı · hardcore"
+    string WizWorldSummary(WorldOpts o) =>
+        Lang.L("tohum: {0}", o.Seed.Length > 0 ? o.Seed : Lang.L("rastgele")) + " · " + Lang.L(WorldOpts.TypeNames[o.Type]) + " · " + Lang.L(WorldOpts.DiffNames[o.Diff]) + " · " + Lang.L(WorldOpts.ModeNames[o.Mode]) + (o.Hard ? " · hardcore" : "");
+
     // PowerShell dizisi gibi: eksi sıra sondan sayar, dışarıdaysa boş
     static (string Label, string Value) WizOptAt(List<(string Label, string Value)> opts, int i)
     {
@@ -190,6 +198,7 @@ sealed partial class App
         var w = Wiz;
         w.Target = SafeFolderName(w.Name);
         string worldName = WizOptAt(WizardWorldOptions(), w.WorldSel).Value ?? "";
+        string worldOpts = WizNewWorld(w) ? w.World.ToProps(w.Info.Mc) : "";   // yeni dünya: tohum, tür, zorluk, mod, hardcore
         if (worldName == OwnWorld) worldName = ""; else w.WorldSrc = null;
         var sync = new InstallSync();
         foreach (string n in InstallStepNames(w.Info)) sync.Steps.Add(new InstallStep { N = n, S = 0 });
@@ -199,16 +208,16 @@ sealed partial class App
         string target = w.Target, voiceHost = Cfg.playitKullan ? Cfg.sesAdresi : "", motd = w.Name + " | SyHost", data = Data;
         int maxPlayers = MaxPlayers;
         w.Sync = sync;
-        w.Job = Task.Run(() => WizInstall(sync, info, target, worldName, voiceHost, maxPlayers, motd, data));
+        w.Job = Task.Run(() => WizInstall(sync, info, target, worldName, voiceHost, maxPlayers, motd, data, worldOpts));
         w.StartedAt = Now();
         w.Step = "kurulum";
     }
 
     // Arka planda çalışır. Installer.Run kendi hatalarını yakalar; yine de bir hata kaçarsa PowerShell'deki
     // gibi hata yazılır, süren adım x olur ve kurulum bitmiş sayılır (ekran "kuruluyor"da takılı kalmasın).
-    static void WizInstall(InstallSync sync, PackInfo info, string target, string worldName, string voiceHost, int maxPlayers, string motd, string data)
+    static void WizInstall(InstallSync sync, PackInfo info, string target, string worldName, string voiceHost, int maxPlayers, string motd, string data, string worldOpts = "")
     {
-        try { Installer.Run(sync, info, target, worldName, voiceHost, maxPlayers, motd, data); }
+        try { Installer.Run(sync, info, target, worldName, voiceHost, maxPlayers, motd, data, worldOpts); }
         catch (Exception ex)
         {
             if (string.IsNullOrEmpty(sync.Error)) sync.Error = string.IsNullOrEmpty(ex.Message) ? ex.GetType().Name : ex.Message;
@@ -220,6 +229,7 @@ sealed partial class App
     private partial void CheckInstall()
     {
         var w = Wiz;
+        if (w != null && Ps.Eq(w.Step, "hazirla")) { PollPrepare(); return; }
         if (w != null && Ps.Eq(w.Mode, "guncelle") && Ps.In(w.Step, "ukontrol", "uindir")) { PollUpdate(); return; }
         if (w == null || !Ps.Eq(w.Step, "kurulum") || w.Sync == null || !w.Sync.Done) return;
         try { w.Job?.Wait(); } catch { }   // EndInvoke: Done en sonda yazılır, iş hemen biter
@@ -264,13 +274,14 @@ sealed partial class App
         var rows = new List<string>();
         var wz = Wiz;
         if (wz != null && Ps.Eq(wz.Mode, "guncelle")) return RenderUpdate(W, H);
+        if (wz != null && Ps.In(wz.Step, "kaynak", "hazirla")) return RenderSource(W, H);
         if (wz?.Info == null) { while (rows.Count < H) rows.Add(""); return rows; }   // sihirbaz yoksa (olmamalı) boş ekran
         var inf = wz.Info;
         int saveCount = WizSaveCount(inf);
         rows.Add("");
         rows.Add("  " + Bo + c.brass + Lang.L("YENİ SUNUCU KURULUMU") + R + c.dim + "   " + inf.Name + " " + inf.Version + R);
         string[] labels = { Lang.L("İsim"), Lang.L("Dünya"), Lang.L("Ekstralar"), Lang.L("Onay"), Lang.L("Kurulum") };
-        int curIdx = Ps.Eq(wz.Step, "isim") ? 0 : Ps.Eq(wz.Step, "dunya") ? 1 : Ps.Eq(wz.Step, "ekstra") ? 2 : Ps.Eq(wz.Step, "onay") ? 3 : 4;
+        int curIdx = Ps.Eq(wz.Step, "isim") ? 0 : Ps.In(wz.Step, "dunya", "dunyaayar") ? 1 : Ps.Eq(wz.Step, "ekstra") ? 2 : Ps.Eq(wz.Step, "onay") ? 3 : 4;
         rows.Add(StepBar(labels, curIdx, Ps.Eq(wz.Step, "bitti")));
         rows.Add("");
         rows.Add(Rule(Lang.L("PAKET"), W));
@@ -312,6 +323,31 @@ sealed partial class App
             if (!string.IsNullOrEmpty(wz.Note)) { rows.Add("  " + c.yellow + wz.Note + R); rows.Add(""); }
             rows.Add("  " + Key("↑↓", Lang.L("seç")) + Key("Enter", Lang.L("devam")) + Key("Esc", Lang.L("geri")));
         }
+        else if (Ps.Eq(step, "dunyaayar"))
+        {
+            var wo = wz.World;
+            rows.Add(Rule(Lang.L("YENİ DÜNYA AYARLARI"), W, c.dim + Lang.L(" isteğe bağlı ") + R));
+            rows.Add("");
+            foreach (string l in WordWrap(Lang.L("Dünya ilk açılışta bu ayarlarla oluşturulur. Hepsi sonradan da (tohum ve dünya türü hariç) sunucu profilinden (F7) değişir."), W - 6)) rows.Add("  " + c.soft + l + R);
+            rows.Add("");
+            string[] wl = { Lang.L("Tohum"), Lang.L("Dünya türü"), Lang.L("Zorluk"), Lang.L("Oyun modu"), Lang.L("Hardcore") };
+            for (int i = 0; i < WorldOpts.FieldCount; i++)
+            {
+                bool sel = i == wo.Field;
+                string v;
+                switch (i)
+                {
+                    case 0: v = wo.Seed.Length > 0 ? c.text + wo.Seed + R : c.dim + Lang.L("(boş = rastgele)") + R; if (sel) v += c.brass + "▌" + R; break;
+                    case 1: v = c.text + Lang.L(WorldOpts.TypeNames[wo.Type]) + R; break;
+                    case 2: v = c.text + Lang.L(WorldOpts.DiffNames[wo.Diff]) + R; break;
+                    case 3: v = c.text + Lang.L(WorldOpts.ModeNames[wo.Mode]) + R; break;
+                    default: v = wo.Hard ? c.red + Bo + Up(Lang.L("açık")) + R + c.dim + Lang.L("   ölen oyuncu bir daha giremez") + R : c.dim + Bo + Up(Lang.L("kapalı")) + R; break;
+                }
+                rows.Add("   " + (sel ? c.brass + Bo + "❯ " : "  ") + R + (sel ? Bo + c.text : c.soft) + wl[i] + R + Ps.Rep(" ", Math.Max(1, 16 - VLen(wl[i]))) + v + (sel && i != 0 ? c.dark + "   ‹ ›" + R : ""));
+            }
+            rows.Add("");
+            rows.Add("  " + Key("↑↓", Lang.L("seç")) + Key("← →", Lang.L("değiştir")) + Key(Lang.L("yaz"), Lang.L("tohum")) + Key("Enter", Lang.L("devam")) + Key("Esc", Lang.L("geri")));
+        }
         else if (Ps.Eq(step, "ekstra"))
         {
             rows.Add(Rule(Lang.L("SHADER VE RESOURCE PACK'LER"), W, c.dim + Lang.L(" isteğe bağlı ") + R));
@@ -333,6 +369,7 @@ sealed partial class App
             rows.Add("  " + c.soft + Lang.L("İsim       ") + R + Bo + c.text + wz.Name + R);
             rows.Add("  " + c.soft + Lang.L("Klasör     ") + R + c.text + SafeFolderName(wz.Name) + R);
             rows.Add("  " + c.soft + Lang.L("Dünya      ") + R + c.text + worldTxt + R);
+            if (WizNewWorld(wz)) rows.Add("  " + c.soft + Lang.L("Ayarlar    ") + R + c.text + WizWorldSummary(wz.World) + R);
             rows.Add("  " + c.soft + Lang.L("Ekstralar  ") + R + c.text + (wz.Shaders.Count + wz.Resources.Count > 0 ? Lang.L("{0} shader, {1} resource pack", wz.Shaders.Count, wz.Resources.Count) : Lang.L("yok")) + R);
             rows.Add("  " + c.soft + Lang.L("İndirilecek") + R + c.text + Lang.L(" {0} mod", inf.Mods) + (string.IsNullOrEmpty(FindJava(inf.Java)) ? " + Java " + inf.Java : "") + " + " + WizLoaderName(inf.Loader) + R);
             rows.Add("");
@@ -426,6 +463,7 @@ sealed partial class App
         var w = Wiz;
         if (w == null) return;
         if (Ps.Eq(w.Mode, "guncelle") && Ps.In(w.Step, "ukontrol", "uonay", "uindir")) { HandleUpdateKey(k); return; }
+        if (Ps.In(w.Step, "kaynak", "hazirla")) { HandleSourceKey(k); return; }
         if (Ps.Eq(w.Step, "isim"))
         {
             w.Name ??= "";
@@ -434,7 +472,7 @@ sealed partial class App
                 case ConsoleKey.Enter:
                     if (w.Name.Trim().Length > 0) { w.Name = w.Name.Trim(); w.Step = "dunya"; w.Note = null; }
                     return;
-                case ConsoleKey.Escape: Screen = "home"; ResetFrame(); return;
+                case ConsoleKey.Escape: DropTemp(w); Screen = "home"; ResetFrame(); return;
                 case ConsoleKey.Backspace: if (w.Name.Length > 0) w.Name = w.Name.Substring(0, w.Name.Length - 1); return;
             }
             if (k.KeyChar >= 32 && w.Name.Length < 32) w.Name += k.KeyChar;
@@ -456,9 +494,24 @@ sealed partial class App
                         else if (!PackTools.IsWorld(pick)) { w.Note = Lang.L("Seçilen dosya bir Minecraft dünyası değil (level.dat ya da içinde level.dat olan .zip)."); break; }
                         else w.WorldSrc = pick;
                     }
-                    w.Note = null; w.Step = "ekstra"; break;
+                    w.Note = null; w.Step = WizNewWorld(w) ? "dunyaayar" : "ekstra"; break;
                 case ConsoleKey.Escape: w.Step = "isim"; w.Note = null; break;
             }
+        }
+        else if (Ps.Eq(w.Step, "dunyaayar"))
+        {
+            var wo = w.World;
+            switch (k.Key)
+            {
+                case ConsoleKey.UpArrow: wo.Field = (wo.Field + WorldOpts.FieldCount - 1) % WorldOpts.FieldCount; return;
+                case ConsoleKey.DownArrow: wo.Field = (wo.Field + 1) % WorldOpts.FieldCount; return;
+                case ConsoleKey.LeftArrow: wo.Change(-1); return;
+                case ConsoleKey.RightArrow: wo.Change(1); return;
+                case ConsoleKey.Backspace: wo.Back(); return;
+                case ConsoleKey.Enter: w.Note = null; w.Step = "ekstra"; return;
+                case ConsoleKey.Escape: w.Note = null; w.Step = "dunya"; return;
+            }
+            if (k.KeyChar >= 32) wo.TypeChar(k.KeyChar);
         }
         else if (Ps.Eq(w.Step, "ekstra"))
         {
@@ -468,7 +521,7 @@ sealed partial class App
                 case ConsoleKey.R: WizAddExtra(w.Resources, Lang.L("Resource pack seç (.zip)")); break;
                 case ConsoleKey.Delete: case ConsoleKey.Backspace: w.Shaders.Clear(); w.Resources.Clear(); w.Note = null; break;
                 case ConsoleKey.Enter: w.Note = null; w.Step = "onay"; break;
-                case ConsoleKey.Escape: w.Note = null; w.Step = "dunya"; break;
+                case ConsoleKey.Escape: w.Note = null; w.Step = WizNewWorld(w) ? "dunyaayar" : "dunya"; break;
             }
         }
         else if (Ps.Eq(w.Step, "onay"))
@@ -484,15 +537,16 @@ sealed partial class App
             switch (k.Key)
             {
                 case ConsoleKey.Enter:
+                    DropTemp(w);
                     if (Ps.Eq(w.Mode, "guncelle") && w.Server != null) { var us = w.Server; Wiz = null; EnterServer(us); }
                     else if (Servers.Count > 0) { var srv = Servers[Servers.Count - 1]; Wiz = null; EnterServer(srv); }
                     break;
-                case ConsoleKey.Escape: Wiz = null; Screen = "home"; ResetFrame(); break;
+                case ConsoleKey.Escape: DropTemp(w); Wiz = null; Screen = "home"; ResetFrame(); break;
             }
         }
         else if (Ps.Eq(w.Step, "hata"))
         {
-            if (k.Key == ConsoleKey.Enter || k.Key == ConsoleKey.Escape) { Wiz = null; Screen = "home"; ResetFrame(); }
+            if (k.Key == ConsoleKey.Enter || k.Key == ConsoleKey.Escape) { DropTemp(w); Wiz = null; Screen = "home"; ResetFrame(); }
         }
     }
 }

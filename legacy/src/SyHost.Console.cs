@@ -79,7 +79,7 @@ namespace SyHost
         static void Add(List<Rule> l, string rx, string title, string tip)
         {
             Rule r = new Rule();
-            r.Rx = new Regex(rx, RegexOptions.IgnoreCase | RegexOptions.Compiled);
+            r.Rx = new Regex(rx, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
             r.Title = title;
             r.Tip = tip;
             l.Add(r);

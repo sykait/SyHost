@@ -47,6 +47,7 @@ sealed partial class App
         }
         else if (Ps.In(cmd, "komutlar", "commands")) { Mode = "komutlar"; CmdPage = 0; }
         else if (Ps.In(cmd, "profil", "profile")) { OpenProfile(Cur, "server"); }
+        else if (Ps.Eq(cmd, "optimize")) { CmdOptimize(arg); }
         else if (Ps.In(cmd, "guncelle", "update"))
         {
             if (S != null && S.Running) AddLog("warn", Lang.L("Güncellemek için önce sunucuyu durdur: {0}", Cmd("durdur")));

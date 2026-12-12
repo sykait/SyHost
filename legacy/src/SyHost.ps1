@@ -958,10 +958,13 @@ function Read-Pack([string]$path) {
             if (-not $loader) { throw (L 'Paketin mod yükleyicisi anlaşılamadı.') }
             $saves = @($zip.Entries | Where-Object { $_.FullName -match '^overrides/saves/([^/]+)/level\.dat$' } | ForEach-Object { ($_.FullName -split '/')[2] } | Sort-Object -Unique)
             $srvFiles = @($idx.files | Where-Object { $_.env.server -ne 'unsupported' -and $_.path -like 'mods/*' })
+            $modCount = $srvFiles.Count; $clientCount = @($idx.files | Where-Object { $_.env.server -eq 'unsupported' }).Count
+            # Başka kaynaktan çevrilen paket (SyHost.Import.cs): modlar overrides içinde, sayılar indekste
+            if ($null -ne $idx.syhost) { $modCount = [int]$idx.syhost.mods; $clientCount = [int]$idx.syhost.clientOnly }
             # Name hep metin: adı olmayan pakette sihirbaz Enter'da çökmesin (C#: Name ?? "")
             [pscustomobject]@{
                 Path = $path; Name = [string]$idx.name; Version = $idx.versionId; Mc = $deps.minecraft; Loader = $loader; LoaderVer = $lv
-                Java = (Get-JavaMajor $deps.minecraft); Mods = $srvFiles.Count; ClientOnly = @($idx.files | Where-Object { $_.env.server -eq 'unsupported' }).Count
+                Java = (Get-JavaMajor $deps.minecraft); Mods = $modCount; ClientOnly = $clientCount
                 # Get-Item [ ] karakterlerini joker sayar ('Paket [1.21].mrpack' okunamazdı): .NET ile oku
                 Saves = $saves; SizeMb = [Math]::Round((New-Object IO.FileInfo $path).Length / 1MB)
             }
@@ -1003,13 +1006,119 @@ function Test-ReservedServerDir([string]$p) {
 $InstallTextKeys = @([regex]::Matches([IO.File]::ReadAllText((Join-Path $SrcDir 'InstallJob.ps1'), [Text.Encoding]::UTF8), "\bL '((?:[^']|'')*)'") | ForEach-Object { $_.Groups[1].Value.Replace("''", "'") } | Select-Object -Unique)
 
 function Start-Wizard {
-    $path = [SyHost.Native]::PickFile((L 'Kurulacak modpack dosyasını seç (.mrpack)'), (L 'Modrinth paketi (*.mrpack)|*.mrpack'))
-    Reset-Frame
-    if (-not $path) { Home-Msg (L 'Dosya seçilmedi.'); return }
-    try { $info = Read-Pack $path } catch { Home-Msg (L 'Paket okunamadı: {0}' $_.Exception.Message); return }
-    if ($info.Loader -eq 'quilt') { Home-Msg (L 'Quilt paketleri henüz desteklenmiyor (NeoForge, Forge, Fabric destekleniyor).'); return }
-    $script:Wiz = New-WizState 'isim' $info ([string]$info.Name) 0
+    # Önce kaynak seçilir (Modrinth paketi, CurseForge/Prism .zip, hazır klasör); sonra isim adımı başlar
+    $script:Wiz = New-WizState 'kaynak' $null '' 0
     $script:Screen = 'wizard'
+    Reset-Frame
+}
+
+# ---------- Kaynak seçimi (C#: App.Import.cs) ----------
+$SourceCount = 3
+$ImportTmpDir = Join-Path $Data 'tmp'
+# Eski içe aktarma dosyalarını sil (yarım kalmış kurulumlardan): bir saatten eski olanlar
+function Clean-ImportTemp {
+    try {
+        if (-not (Test-Path -LiteralPath $ImportTmpDir)) { return }
+        foreach ($f in [IO.Directory]::GetFiles($ImportTmpDir, 'import-*.mrpack*')) { if (((Get-Date) - [IO.File]::GetLastWriteTime($f)).TotalHours -ge 1) { try { [IO.File]::Delete($f) } catch {} } }
+    } catch {}
+}
+# Sihirbazdan çıkarken içe aktarmadan kalan geçici paketi sil
+function Drop-Temp($w) {
+    if (-not $w -or -not $w.TempPack) { return }
+    try { [IO.File]::Delete([string]$w.TempPack) } catch {}
+    $w.TempPack = $null
+}
+if (-not $TestFrame -and -not $SetupMode) { Clean-ImportTemp }   # yarım kalmış içe aktarmalardan kalan geçici paketler
+function Render-Source([int]$W, [int]$H) {
+    $rows = New-Object System.Collections.Generic.List[string]
+    $wz = $Wiz
+    $rows.Add('')
+    $rows.Add('  ' + $Bo + $c.brass + (L 'YENİ SUNUCU KURULUMU') + $R)
+    $rows.Add('')
+    if ($wz.Step -eq 'hazirla') {
+        $rows.Add((Rule (L 'PAKET HAZIRLANIYOR') $W))
+        $rows.Add('')
+        $rows.Add('   ' + $c.brass + (Pulse) + $R + ' ' + (Shimmer ((L 'Dosyalar okunuyor ve modlar ayıklanıyor') + '…') @(110, 110, 120) @(255, 60, 70)))
+        $rows.Add('')
+        $rows.Add('  ' + $c.dim + (L 'Büyük paketlerde bu bir dakikayı bulabilir. Sadece sunucuda çalışan modlar alınır.') + $R)
+    } else {
+        $rows.Add((Rule (L 'SUNUCUYU NEYLE KURALIM?') $W))
+        $rows.Add('')
+        $t = @((L 'Modrinth paketi (.mrpack)'), (L 'CurseForge, Prism ya da başka bir paket (.zip)'), (L 'Hazır sunucu klasörü'))
+        $d = @((L "Modrinth'ten indirdiğin paket dosyası"), (L 'Modlarıyla birlikte dışa aktarılmış paket'), (L 'İçinde mods klasörü olan klasör: kendi sunucun ya da sunucu paketi'))
+        for ($i = 0; $i -lt $SourceCount; $i++) {
+            $sel = ($i -eq $wz.WorldSel)
+            $rows.Add('   ' + $(if ($sel) { $c.brass + $Bo + '❯ ' + $c.text } else { '  ' + $c.soft }) + $t[$i] + $R)
+            $rows.Add('       ' + $c.dim + $d[$i] + $R)
+        }
+        $rows.Add('')
+        foreach ($l in (WordWrap (L "Paketin modları kendi içinde olmalı, SyHost CurseForge'dan mod indirmez. CurseForge'da profili modlarla birlikte dışa aktar.") ($W - 6))) { $rows.Add('  ' + $c.dim + $l + $R) }
+        if ($wz.Note) { $rows.Add(''); foreach ($l in (WordWrap $wz.Note ($W - 6))) { $rows.Add('  ' + $c.yellow + $l + $R) } }
+        $rows.Add('')
+        $rows.Add('  ' + (Key '↑↓' (L 'seç')) + (Key 'Enter' (L 'devam')) + (Key 'Esc' (L 'geri')))
+    }
+    while ($rows.Count -lt $H) { $rows.Add('') }
+    , $rows
+}
+function Handle-SourceKey([ConsoleKeyInfo]$k) {
+    $w = $Wiz
+    if ($w.Step -eq 'hazirla') { return }   # paket hazırlanırken tuşlar beklenir
+    switch ($k.Key) {
+        'UpArrow' { $w.WorldSel = ($w.WorldSel + $SourceCount - 1) % $SourceCount; $w.Note = $null }
+        'DownArrow' { $w.WorldSel = ($w.WorldSel + 1) % $SourceCount; $w.Note = $null }
+        'Enter' { Pick-Source $w.WorldSel }
+        'Escape' { $script:Wiz = $null; $script:Screen = 'home'; Reset-Frame }
+    }
+}
+function Pick-Source([int]$i) {
+    $w = $Wiz
+    if ($TestFrame) { $w.Note = (L 'Dosya seçilmedi.'); return }   # test modunda pencere açılmaz
+    if ($i -eq 0) { $path = [SyHost.Native]::PickFile((L 'Kurulacak modpack dosyasını seç (.mrpack)'), (L 'Modrinth paketi (*.mrpack)|*.mrpack')) }
+    elseif ($i -eq 1) { $path = [SyHost.Native]::PickFile((L 'Kurulacak paketi seç (.zip)'), (L 'Paket (*.zip)|*.zip')) }
+    else { $path = Pick-Folder (L 'İçinde mods klasörü olan sunucu klasörünü seç') $null }
+    Reset-Frame
+    if (-not $path) { $w.Note = (L 'Dosya seçilmedi.'); return }
+    $w.Note = $null
+    if ($i -eq 0) { Open-Pack $path $null } else { Start-Prepare $path }
+}
+# Hazır bir .mrpack'i okuyup sihirbazı isim adımından başlat
+function Open-Pack([string]$path, $temp) {
+    $w = $Wiz
+    try { $info = Read-Pack $path } catch { $w.Note = (L 'Paket okunamadı: {0}' $_.Exception.Message); $w.Step = 'kaynak'; if ($temp) { try { [IO.File]::Delete([string]$temp) } catch {} }; return }
+    if ($info.Loader -eq 'quilt') { $w.Note = (L 'Quilt paketleri henüz desteklenmiyor (NeoForge, Forge, Fabric destekleniyor).'); $w.Step = 'kaynak'; if ($temp) { try { [IO.File]::Delete([string]$temp) } catch {} }; return }
+    $script:Wiz = New-WizState 'isim' $info ([string]$info.Name) 0
+    $script:Wiz.TempPack = $temp
+}
+# Başka kaynağı (zip ya da klasör) arka planda geçici bir .mrpack'e çevir
+function Start-Prepare([string]$src) {
+    $w = $Wiz
+    $dst = Join-Path $ImportTmpDir ('import-' + [Guid]::NewGuid().ToString('N') + '.mrpack')
+    try { [void][IO.Directory]::CreateDirectory($ImportTmpDir) } catch {}
+    $w.Target = $dst; $w.Note = $null; $w.StartedAt = Get-Date; $w.Step = 'hazirla'
+    $ps = [powershell]::Create()
+    [void]$ps.AddScript({
+        param($s, $d)
+        try { [void][SyHost.PackImport]::Convert($s, $d); return , @($null, $null) }
+        catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; if ($e -is [SyHost.PackError]) { return , @($e.Key, $e.Arg) } else { return , @($e.Message, $null) } }
+    }).AddArgument($src).AddArgument($dst)
+    $w.PS = $ps; $w.Handle = $ps.BeginInvoke()
+}
+# Her karede: hazırlık bittiyse sonucu işle
+function Poll-Prepare {
+    $w = $Wiz
+    if (-not $w -or $w.Step -ne 'hazirla' -or -not $w.Handle -or -not $w.Handle.IsCompleted) { return }
+    $res = $null
+    try { $res = $w.PS.EndInvoke($w.Handle) } catch { $res = @(, @($_.Exception.Message, $null)) }
+    $tmp = [string]$w.Target
+    $w.PS.Dispose(); $w.PS = $null; $w.Handle = $null; $w.Target = $null
+    $pair = if ($res -and $res.Count) { $res[0] } else { @('?', $null) }
+    $key = $pair[0]; $arg = $pair[1]
+    if ($key) {
+        $w.Step = 'kaynak'; $w.Note = $(if ($null -ne $arg) { L $key $arg } else { L $key })
+        try { [IO.File]::Delete($tmp) } catch {}
+        return
+    }
+    Open-Pack $tmp $tmp
 }
 function Wizard-WorldOptions {
     $opts = @()
@@ -1029,17 +1138,25 @@ function Wizard-WorldOptions {
 function Get-InstallStepNames($info) {
     @((L 'Klasör hazırlanıyor'), (L 'Java {0} kontrol ediliyor' $info.Java), (L '{0} {1} kuruluyor' $LoaderName[$info.Loader] $info.LoaderVer), (L 'Modlar indiriliyor'), (L 'Ayar dosyaları kopyalanıyor'), (L 'Dünya hazırlanıyor'), (L 'Son ayarlar yapılıyor'))
 }
+# Seçilen seçenek "Yepyeni bir dünya oluştur" mu? (paketteki dünya ve kendi dünyan değil) — C#: WizNewWorld
+function Wiz-NewWorld($w) { [string](Wizard-WorldOptions)[$w.WorldSel][1] -eq '' }
+# Özet satırı: "tohum: 1234 · Düz · Zor · Yaratıcı · hardcore" — C#: WizWorldSummary
+function Wiz-WorldSummary($o) {
+    (L 'tohum: {0}' $(if ($o.Seed.Length -gt 0) { $o.Seed } else { (L 'rastgele') })) + ' · ' + (L ([SyHost.WorldOpts]::TypeNames[$o.Type])) + ' · ' + (L ([SyHost.WorldOpts]::DiffNames[$o.Diff])) + ' · ' + (L ([SyHost.WorldOpts]::ModeNames[$o.Mode])) + $(if ($o.Hard) { ' · hardcore' } else { '' })
+}
 function Begin-Install {
     $w = $Wiz
     $w.Target = Safe-FolderName $w.Name
     $worldName = [string](Wizard-WorldOptions)[$w.WorldSel][1]
+    $worldOpts = $(if (Wiz-NewWorld $w) { $w.World.ToProps([string]$w.Info.Mc) } else { '' })   # yeni dünya: tohum, tür, zorluk, mod, hardcore
     if ($worldName -eq '*kendi*') { $worldName = '' } else { $w.WorldSrc = $null }
     $sync = New-InstallSync @(Get-InstallStepNames $w.Info)
     $w.PostBase = $sync.Steps.Count
     $sync.Steps = @($sync.Steps) + @(foreach ($n in [SyHost.PackTools]::PostStepKeys('kur', [bool]$w.WorldSrc, ($w.Shaders.Count + $w.Resources.Count) -gt 0)) { [hashtable]::Synchronized(@{ N = (L $n); S = 0 }) })
-    Start-InstallJob $w $w.Info $w.Target $worldName $sync
+    Start-InstallJob $w $w.Info $w.Target $worldName $sync $worldOpts
 }
 function Check-Install {
+    if ($Wiz -and $Wiz.Step -eq 'hazirla') { Poll-Prepare; return }
     if ($Wiz -and $Wiz.Mode -eq 'guncelle' -and $Wiz.Step -in 'ukontrol', 'uindir') { Poll-Update; return }
     if (-not $Wiz -or $Wiz.Step -ne 'kurulum') { return }
     if ($null -eq $Wiz.Post) {
@@ -1440,6 +1557,7 @@ function Run-Command([string]$line) {
         }
         { $_ -in 'komutlar', 'commands' } { $script:Mode = 'komutlar'; $script:CmdPage = 0; break }
         { $_ -in 'profil', 'profile' } { Open-Profile $Cur 'server'; break }
+        { $_ -eq 'optimize' } { Run-Optimize $arg; break }
         { $_ -in 'guncelle', 'update' } {
             if ($S -and $S.Running) { Add-Log warn (L 'Güncellemek için önce sunucuyu durdur: {0}' (Cmd 'durdur')) }
             else { $srv = $Cur; Go-Home; Start-Update $srv }
@@ -1750,11 +1868,12 @@ function Handle-HomeKey([ConsoleKeyInfo]$k, [bool]$ctrl) {
 function Handle-WizardKey([ConsoleKeyInfo]$k, [bool]$ctrl) {
     $w = $Wiz
     if ($w.Mode -eq 'guncelle' -and $w.Step -in 'ukontrol', 'uonay', 'uindir') { Handle-UpdateKey $k; return }
+    if ($w.Step -in 'kaynak', 'hazirla') { Handle-SourceKey $k; return }
     switch ($w.Step) {
         'isim' {
             switch ($k.Key) {
                 'Enter' { if ($w.Name.Trim()) { $w.Name = $w.Name.Trim(); $w.Step = 'dunya'; $w.Note = $null }; return }
-                'Escape' { $script:Screen = 'home'; Reset-Frame; return }
+                'Escape' { Drop-Temp $w; $script:Screen = 'home'; Reset-Frame; return }
                 'Backspace' { if ($w.Name.Length) { $w.Name = $w.Name.Substring(0, $w.Name.Length - 1) }; return }
             }
             if ($k.KeyChar -and [int]$k.KeyChar -ge 32 -and $w.Name.Length -lt 32) { $w.Name += $k.KeyChar }
@@ -1773,10 +1892,23 @@ function Handle-WizardKey([ConsoleKeyInfo]$k, [bool]$ctrl) {
                         elseif (-not [SyHost.PackTools]::IsWorld($pick)) { $w.Note = (L 'Seçilen dosya bir Minecraft dünyası değil (level.dat ya da içinde level.dat olan .zip).'); return }
                         else { $w.WorldSrc = $pick }
                     }
-                    $w.Note = $null; $w.Step = 'ekstra'
+                    $w.Note = $null; $w.Step = $(if (Wiz-NewWorld $w) { 'dunyaayar' } else { 'ekstra' })
                 }
                 'Escape' { $w.Step = 'isim'; $w.Note = $null }
             }
+        }
+        'dunyaayar' {
+            $wo = $w.World
+            switch ($k.Key) {
+                'UpArrow' { $wo.Field = ($wo.Field + [SyHost.WorldOpts]::FieldCount - 1) % [SyHost.WorldOpts]::FieldCount; return }
+                'DownArrow' { $wo.Field = ($wo.Field + 1) % [SyHost.WorldOpts]::FieldCount; return }
+                'LeftArrow' { $wo.Change(-1); return }
+                'RightArrow' { $wo.Change(1); return }
+                'Backspace' { $wo.Back(); return }
+                'Enter' { $w.Note = $null; $w.Step = 'ekstra'; return }
+                'Escape' { $w.Note = $null; $w.Step = 'dunya'; return }
+            }
+            if ($k.KeyChar -and [int]$k.KeyChar -ge 32) { $wo.TypeChar($k.KeyChar) }
         }
         'ekstra' {
             switch (Letter-Key $k) {
@@ -1784,7 +1916,7 @@ function Handle-WizardKey([ConsoleKeyInfo]$k, [bool]$ctrl) {
                 'R' { Wiz-AddExtra $w.Resources (L 'Resource pack seç (.zip)') }
                 { $_ -in 'Delete', 'Backspace' } { $w.Shaders.Clear(); $w.Resources.Clear(); $w.Note = $null }
                 'Enter' { $w.Note = $null; $w.Step = 'onay' }
-                'Escape' { $w.Note = $null; $w.Step = 'dunya' }
+                'Escape' { $w.Note = $null; $w.Step = $(if (Wiz-NewWorld $w) { 'dunyaayar' } else { 'dunya' }) }
             }
         }
         'onay' {
@@ -1796,13 +1928,14 @@ function Handle-WizardKey([ConsoleKeyInfo]$k, [bool]$ctrl) {
         'bitti' {
             switch ($k.Key) {
                 'Enter' {
+                    Drop-Temp $w
                     if ($w.Mode -eq 'guncelle' -and $w.Server) { $us = $w.Server; $script:Wiz = $null; Enter-Server $us }
                     elseif ($Servers.Count) { $srv = $Servers[$Servers.Count - 1]; $script:Wiz = $null; Enter-Server $srv }
                 }
-                'Escape' { $script:Wiz = $null; $script:Screen = 'home'; Reset-Frame }
+                'Escape' { Drop-Temp $w; $script:Wiz = $null; $script:Screen = 'home'; Reset-Frame }
             }
         }
-        'hata' { if ($k.Key -in 'Enter', 'Escape') { $script:Wiz = $null; $script:Screen = 'home'; Reset-Frame } }
+        'hata' { if ($k.Key -in 'Enter', 'Escape') { Drop-Temp $w; $script:Wiz = $null; $script:Screen = 'home'; Reset-Frame } }
     }
 }
 
@@ -2134,11 +2267,12 @@ function Render-Wizard([int]$W, [int]$H) {
     $rows = New-Object System.Collections.Generic.List[string]
     $wz = $Wiz
     if ($wz -and $wz.Mode -eq 'guncelle') { $ur = Render-Update $W $H; return , $ur }
+    if ($wz -and $wz.Step -in 'kaynak', 'hazirla') { $sr = Render-Source $W $H; return , $sr }
     $inf = $wz.Info
     $rows.Add('')
     $rows.Add('  ' + $Bo + $c.brass + (L 'YENİ SUNUCU KURULUMU') + $R + $c.dim + "   $($inf.Name) $($inf.Version)" + $R)
     $labels = @((L 'İsim'), (L 'Dünya'), (L 'Ekstralar'), (L 'Onay'), (L 'Kurulum'))
-    $curIdx = switch ($wz.Step) { 'isim' { 0 } 'dunya' { 1 } 'ekstra' { 2 } 'onay' { 3 } default { 4 } }
+    $curIdx = switch ($wz.Step) { 'isim' { 0 } 'dunya' { 1 } 'dunyaayar' { 1 } 'ekstra' { 2 } 'onay' { 3 } default { 4 } }
     $rows.Add((Step-Bar $labels $curIdx ($wz.Step -eq 'bitti')))
     $rows.Add('')
     $rows.Add((Rule (L 'PAKET') $W))
@@ -2175,6 +2309,27 @@ function Render-Wizard([int]$W, [int]$H) {
             if ($wz.Note) { $rows.Add('  ' + $c.yellow + $wz.Note + $R); $rows.Add('') }
             $rows.Add('  ' + (Key '↑↓' (L 'seç')) + (Key 'Enter' (L 'devam')) + (Key 'Esc' (L 'geri')))
         }
+        'dunyaayar' {
+            $wo = $wz.World
+            $rows.Add((Rule (L 'YENİ DÜNYA AYARLARI') $W ($c.dim + (L ' isteğe bağlı ') + $R)))
+            $rows.Add('')
+            foreach ($l in (WordWrap (L 'Dünya ilk açılışta bu ayarlarla oluşturulur. Hepsi sonradan da (tohum ve dünya türü hariç) sunucu profilinden (F7) değişir.') ($W - 6))) { $rows.Add('  ' + $c.soft + $l + $R) }
+            $rows.Add('')
+            $wl = @((L 'Tohum'), (L 'Dünya türü'), (L 'Zorluk'), (L 'Oyun modu'), (L 'Hardcore'))
+            for ($i = 0; $i -lt [SyHost.WorldOpts]::FieldCount; $i++) {
+                $sel = ($i -eq $wo.Field)
+                switch ($i) {
+                    0 { $v = $(if ($wo.Seed.Length -gt 0) { $c.text + $wo.Seed + $R } else { $c.dim + (L '(boş = rastgele)') + $R }); if ($sel) { $v += $c.brass + '▌' + $R } }
+                    1 { $v = $c.text + (L ([SyHost.WorldOpts]::TypeNames[$wo.Type])) + $R }
+                    2 { $v = $c.text + (L ([SyHost.WorldOpts]::DiffNames[$wo.Diff])) + $R }
+                    3 { $v = $c.text + (L ([SyHost.WorldOpts]::ModeNames[$wo.Mode])) + $R }
+                    default { $v = $(if ($wo.Hard) { $c.red + $Bo + (Up (L 'açık')) + $R + $c.dim + (L '   ölen oyuncu bir daha giremez') + $R } else { $c.dim + $Bo + (Up (L 'kapalı')) + $R }) }
+                }
+                $rows.Add('   ' + $(if ($sel) { $c.brass + $Bo + '❯ ' } else { '  ' }) + $R + $(if ($sel) { $Bo + $c.text } else { $c.soft }) + $wl[$i] + $R + (' ' * [Math]::Max(1, 16 - (VLen $wl[$i]))) + $v + $(if ($sel -and $i -ne 0) { $c.dark + '   ‹ ›' + $R } else { '' }))
+            }
+            $rows.Add('')
+            $rows.Add('  ' + (Key '↑↓' (L 'seç')) + (Key '← →' (L 'değiştir')) + (Key (L 'yaz') (L 'tohum')) + (Key 'Enter' (L 'devam')) + (Key 'Esc' (L 'geri')))
+        }
         'ekstra' {
             $rows.Add((Rule (L "SHADER VE RESOURCE PACK'LER") $W ($c.dim + (L ' isteğe bağlı ') + $R)))
             $rows.Add('')
@@ -2194,6 +2349,7 @@ function Render-Wizard([int]$W, [int]$H) {
             $rows.Add('  ' + $c.soft + (L 'İsim       ') + $R + $Bo + $c.text + $wz.Name + $R)
             $rows.Add('  ' + $c.soft + (L 'Klasör     ') + $R + $c.text + (Safe-FolderName $wz.Name) + $R)
             $rows.Add('  ' + $c.soft + (L 'Dünya      ') + $R + $c.text + $worldTxt + $R)
+            if (Wiz-NewWorld $wz) { $rows.Add('  ' + $c.soft + (L 'Ayarlar    ') + $R + $c.text + (Wiz-WorldSummary $wz.World) + $R) }
             $rows.Add('  ' + $c.soft + (L 'Ekstralar  ') + $R + $c.text + $(if ($wz.Shaders.Count + $wz.Resources.Count -gt 0) { (L '{0} shader, {1} resource pack' $wz.Shaders.Count $wz.Resources.Count) } else { (L 'yok') }) + $R)
             $rows.Add('  ' + $c.soft + (L 'İndirilecek') + $R + $c.text + (L ' {0} mod' $inf.Mods) + $(if (-not (Find-Java $inf.Java)) { " + Java $($inf.Java)" } else { '' }) + " + $($LoaderName[$inf.Loader])" + $R)
             $rows.Add('')
@@ -2213,7 +2369,7 @@ function Render-Wizard([int]$W, [int]$H) {
 function New-WizState([string]$step, $info, [string]$name, [int]$worldSel) {
     [pscustomobject]@{
         Step = $step; Mode = 'kur'; Info = $info; Name = $name; WorldSel = $worldSel; Sync = $null; PS = $null; Handle = $null; Target = $null; StartedAt = $null
-        WorldSrc = $null; Shaders = (New-Object System.Collections.Generic.List[string]); Resources = (New-Object System.Collections.Generic.List[string])
+        WorldSrc = $null; Shaders = (New-Object System.Collections.Generic.List[string]); Resources = (New-Object System.Collections.Generic.List[string]); World = (New-Object SyHost.WorldOpts); TempPack = $null
         Post = $null; PostBase = 0; Note = $null; Server = $null; Check = $null; Dl = $null; CheckRes = $null
         OldVer = $null; NewVer = $null; DlPath = $null; Staging = $null; Report = $null
     }
@@ -2283,12 +2439,12 @@ function Get-PostArgs($w) {
     $a
 }
 # Kurulum işini arka planda başlat (InstallJob.ps1); yeni sunucu kurulumu ve güncelleme ortak kullanır
-function Start-InstallJob($w, $info, [string]$target, [string]$worldName, $sync) {
+function Start-InstallJob($w, $info, [string]$target, [string]$worldName, $sync, [string]$worldOpts = '') {
     $tt = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
     foreach ($k in $InstallTextKeys) { $tt[$k] = L $k }
     $inf = @{ Path = [string]$info.Path; Mc = [string]$info.Mc; Loader = [string]$info.Loader; LoaderVer = [string]$info.LoaderVer }
     $ps = [powershell]::Create()
-    [void]$ps.AddCommand((Join-Path $SrcDir 'InstallJob.ps1')).AddParameter('sync', $sync).AddParameter('info', $inf).AddParameter('target', $target).AddParameter('worldName', $worldName).AddParameter('voiceHost', $(if ($Cfg.playitKullan) { $Cfg.sesAdresi } else { '' })).AddParameter('maxPlayers', $MaxPlayers).AddParameter('motd', "$($w.Name) | SyHost").AddParameter('dataDir', $Data).AddParameter('tt', $tt)
+    [void]$ps.AddCommand((Join-Path $SrcDir 'InstallJob.ps1')).AddParameter('sync', $sync).AddParameter('info', $inf).AddParameter('target', $target).AddParameter('worldName', $worldName).AddParameter('voiceHost', $(if ($Cfg.playitKullan) { $Cfg.sesAdresi } else { '' })).AddParameter('maxPlayers', $MaxPlayers).AddParameter('motd', "$($w.Name) | SyHost").AddParameter('dataDir', $Data).AddParameter('tt', $tt).AddParameter('worldOpts', $worldOpts)
     $w.Sync = $sync; $w.PS = $ps; $w.Handle = $ps.BeginInvoke(); $w.StartedAt = Get-Date
     $w.Step = 'kurulum'
 }
@@ -2561,6 +2717,30 @@ function Handle-ProblemKey([ConsoleKeyInfo]$k) {
         'Escape' { Toggle-Problem; return $true }
     }
     $false
+}
+# ---------- optimize komutu: RAM ve hız modlarını öner, onayla kur, geri al (C#: App.Optimize.cs) ----------
+# İş (Modrinth, indirme, geri alma) iki sürümde ortak: SyHost.Modrinth.cs ([SyHost.ModOptimizer])
+$Opt = $null
+function Run-Optimize([string]$arg) {
+    $a = Norm ($arg.Trim())
+    $mode = if ($a -eq '') { 'liste' } elseif ($a -in 'kur', 'install') { 'kur' } elseif ($a -in 'geri', 'undo') { 'geri' } else { $null }
+    if (-not $mode) { Add-Log warn (L 'Kullanım: {0}' ((Cmd 'optimize') + ' [kur|geri]')); return }
+    if (-not $Cur) { return }
+    if ($Opt -and -not $Opt.Done) { Add-Log warn (L 'Optimizasyon zaten sürüyor.'); return }
+    if ($mode -ne 'liste' -and $S -and $S.Running) { Add-Log warn (L 'Önce sunucuyu durdur: {0}' (Cmd 'durdur')); return }
+    Add-Log panel $(if ($mode -eq 'geri') { L 'Kurulan modlar kaldırılıyor...' } else { L "Modrinth'e bakılıyor..." })
+    $script:Opt = [SyHost.ModOptimizer]::Start($mode, [string]$Cur.klasor, [string]$Cur.loader, [string]$Cur.mc)
+}
+# Her karede: optimizasyon işinin mesajlarını konsola aktar
+function Poll-Optimize {
+    if (-not $Opt) { return }
+    $m = $null
+    while ($Opt.Q.TryDequeue([ref]$m)) {
+        $margs = @(for ($i = 2; $i -lt $m.Length; $i++) { L $m[$i] })   # "RAM'i azaltır" gibi parçalar da çevrilir; sürüm numaraları aynen kalır
+        $text = if ($margs.Count) { L $m[1] @margs } else { L $m[1] }
+        Add-Log $(if ($m[0] -eq 'info') { 'panel' } else { $m[0] }) $text
+    }
+    if ($Opt.Done -and $Opt.Q.IsEmpty) { $script:Opt = $null }
 }
 # Boşken kapat: kimse yokken ayarlanan süre dolunca sunucu kapanır (sunucu ayarı, F7) — C#: CheckIdleClose
 function Check-IdleClose($now) {
@@ -3171,6 +3351,15 @@ if ($TestFrame) {
                 }
                 $Wiz = New-WizState ([string]$TestWz.step) $TestInfo ([string]$TestWz.name) ([int]$TestWz.worldSel)
                 if (Test-ScnHas $TestWz 'worldSrc') { $Wiz.WorldSrc = [string]$TestWz.worldSrc }
+                if (Test-ScnHas $TestWz 'world') {
+                    $TestWo = $TestWz.world
+                    if (Test-ScnHas $TestWo 'seed') { $Wiz.World.Seed = [string]$TestWo.seed }
+                    if (Test-ScnHas $TestWo 'type') { $Wiz.World.Type = [int]$TestWo.type }
+                    if (Test-ScnHas $TestWo 'diff') { $Wiz.World.Diff = [int]$TestWo.diff }
+                    if (Test-ScnHas $TestWo 'mode') { $Wiz.World.Mode = [int]$TestWo.mode }
+                    if (Test-ScnHas $TestWo 'hard') { $Wiz.World.Hard = [bool]$TestWo.hard }
+                    if (Test-ScnHas $TestWo 'field') { $Wiz.World.Field = [int]$TestWo.field }
+                }
                 if (Test-ScnHas $TestWz 'note') { $Wiz.Note = [string]$TestWz.note }
                 if (Test-ScnHas $TestWz 'shaders') { foreach ($TestX in $TestWz.shaders) { $Wiz.Shaders.Add([string]$TestX) } }
                 if (Test-ScnHas $TestWz 'resources') { foreach ($TestX in $TestWz.resources) { $Wiz.Resources.Add([string]$TestX) } }
@@ -3410,8 +3599,9 @@ try {
             Add-Log warn (L "Sunucu 2 dakikadır kapanmıyor. Zorla kapatmak için 'zorla' yaz."); $script:StopSentAt = $null
         }
 
-        # Yedek ve kurulum
+        # Yedek, optimizasyon ve kurulum
         Check-Backup
+        Poll-Optimize
         if ($Screen -eq 'server') {
             $autoH = [double]$Cfg.otomatikYedekSaat
             if ($autoH -gt 0 -and $Status -eq 'ACIK' -and -not $BackupStage -and ($now - $LastBackup).TotalHours -ge $autoH) { Add-Log panel (L 'Otomatik yedek zamanı.'); Start-Backup }
