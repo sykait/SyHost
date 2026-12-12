@@ -124,7 +124,7 @@ try {
     Check ($t -cnotmatch 'REMOVE') 'Eklentiler: kurulu olmayanı silme kutusu açılmaz'
     $mc = @{ 'state.screen' = 'mcp'; 'state.mcpOn' = $true }
     $t = Frame ($mc + @{ 'state.keys' = @('Spacebar') })
-    Check ($t -match 'syhost_info\s+○ off' -and $t -match '\[● Read 12/13\]') 'MCP: Space seçili aracı kapatır, sayaç 12/13 olur'
+    Check ($t -match 'syhost_info\s+○ off' -and $t -match '\[● Read 13/14\]') 'MCP: Space seçili aracı kapatır, sayaç 13/14 olur'
     $t = Frame ($mc + @{ 'state.keys' = @('Ctrl+D3') })
     Check ($t -match '\[○ Dangerous 0/7\]' -and $t -notmatch 'force_stop_server') 'MCP: Ctrl+3 tehlikeli katmanı listeden gizler'
     $t = Frame ($mc + @{ 'state.mcpTierMask' = 4; 'state.keys' = @('Spacebar') })

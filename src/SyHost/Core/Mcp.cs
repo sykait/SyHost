@@ -1,4 +1,4 @@
-// =====================================================================
+﻿// =====================================================================
 //  SyHost - MCP sunucusu (Model Context Protocol, "Streamable HTTP"; yalnızca Modern sürüm)
 //  Bir yapay zekâ aracının (ör. Claude) SyHost'u kullanıcı gibi görmesini ve yönetmesini sağlar.
 //  Güvenlik: yalnızca 127.0.0.1'i dinler; token (Authorization: Bearer) zorunlu; Host ve Origin başlıkları denetlenir
@@ -44,8 +44,8 @@ sealed class McpServer
 
     public McpServer(IMcpHost host, string token, string version) { this.host = host; this.token = token; this.version = version; }
 
-    /// <summary>Yeni bir rastgele token (URL'de ve başlıkta güvenli).</summary>
-    public static string NewToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+    /// <summary>Yeni bir rastgele token: 256 bit, 64 onaltılık hane.</summary>
+    public static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
 
     /// <summary>Port 0 verilirse boş bir port seçilir. Bağlanamazsa istisna.</summary>
     public void Start(int port)

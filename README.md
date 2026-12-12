@@ -190,6 +190,9 @@ Minecraft's server list and how it plays. A live preview shows the list entry as
 - **Close when empty:** off by default. Choose after how many minutes without players the server closes by itself and
   frees its RAM (friends can't join while it is closed; type `start`).
 - **Give back idle RAM:** on by default. A quiet server hands the memory it doesn't use back to Windows.
+- **Clean Java memory (SyHost Modern):** off by default. When the server's Java memory reaches the chosen percentage (70-95 %), SyHost
+  tells Java to run a garbage collection, which takes back memory that looks used but is not. It needs `jcmd`, which a JDK has but
+  the Java SyHost downloads (a JRE) does not; without it SyHost says so in the console. It only touches the Java of servers SyHost started.
 
 The name in the list (for example "create") is typed by each player in their own Minecraft; a server can't change it.
 Changes are saved when you leave the screen. If the server is running, SyHost asks whether to restart it now.
@@ -365,6 +368,35 @@ you don't need playit either.
 - Only the newest **10** are kept (Settings → Backups to keep).
 - To restore one: stop the server, rename its `world` folder, make a new empty `world` folder and unzip the backup into it.
 
+## Plugins
+
+Press **E** in the main menu (SyHost Modern only). A plugin is a separate program that works next to SyHost; SyHost
+downloads it, checks its SHA-256 and opens it when you ask. Nothing is loaded into SyHost and nothing starts by itself.
+
+- The bar at the top is like the console filter: **[● Official] [● Community]** (**Ctrl+1**, **Ctrl+2**) and a tag
+  (**Tab**: RAM, Mods, Backup, Network, Tool).
+- **Official** plugins are chosen by the SyHost team; their address and SHA-256 are fixed in SyHost. The first one is
+  [FRS](https://github.com/veyselpavyoncuoglu/FRS) by veyselpavyoncuoglu (MIT): it cleans Windows' RAM and shows where memory
+  went. It asks for Windows administrator permission when it opens. It does **not** shrink a server's Java memory; use
+  *Clean Java memory* in the server profile for that.
+- **Community** plugins (**A**): type a GitHub repository (`owner/repo`). SyHost takes the `.exe` of its latest release
+  and installs it only if GitHub lists its SHA-256. The SyHost team has not reviewed these: SyHost says so and asks first.
+- **Enter** installs or opens, **U** updates, **Del** removes. Files live in `Data\plugins`.
+
+## MCP server
+
+Press **M** in the main menu (SyHost Modern only). The MCP server lets an AI tool (for example Claude Code) see and
+manage SyHost the way you do: servers, console, settings, backups, plugins, even installing a server.
+
+- **Off by default.** When on, it listens on `http://127.0.0.1:13380/mcp` (this computer only) and needs the token
+  from the MCP screen (**T** shows it, **C** copies the connection command, **R** makes a new token).
+- Tools are in three tiers: **Read** (observe), **Write** (start/stop, commands, settings, backups, install) and
+  **Dangerous** (force stop, remove from the list, run a plugin, apply an update, online-mode). Read and Write
+  are on, Dangerous is **off** until you turn each tool on (**Space**). The last calls are listed at the bottom of the screen.
+- Connect Claude Code: `claude mcp add --transport http --scope user syhost http://127.0.0.1:13380/mcp --header "Authorization: Bearer <token>"`.
+- SyHost checks the `Host` and `Origin` headers, so a web page cannot reach it. Anything you can do in the app, a tool you
+  turn on can do; treat the token like a password.
+
 ## Settings
 
 Press **F9** in the main menu. Every change is saved at once.
@@ -380,10 +412,20 @@ Press **F9** in the main menu. Every change is saved at once.
 | Max players | For servers you install from now on |
 | Automatic backup · Backups to keep | How often (0 = off) and how many |
 | Restart after a crash | On or off |
+| Updates | Automatic (default), Ask or Off. Automatic downloads a new SyHost in the background and installs it the next time you open SyHost |
 | Open the folder | Opens the SyHost folder in Explorer |
 | Uninstall SyHost | See [Uninstalling](#uninstalling) |
 
 ## Updating
+
+**From 1.3.0 on, SyHost updates itself.** At start and every 6 hours it asks GitHub for the newest release. In **Settings → Updates**
+you choose what happens: *Automatic* (default) downloads it and installs it the next time you open SyHost, *Ask* only tells you,
+*Off* never looks. The download is checked against the SHA-256 on the release page, against its size and against its own version
+number; if anything differs nothing changes. Nothing is replaced while a server is running or an install is in progress, and
+SyHost never goes back to an older version. A line under the logo on the main menu tells you when one is ready.
+Versions before 1.3.0 have no updater: update them by hand once, as below.
+
+To update by hand:
 
 1. Download the new SyHost from the [Releases page](https://github.com/sykait/SyHost/releases/latest).
 2. Close SyHost if it is open.

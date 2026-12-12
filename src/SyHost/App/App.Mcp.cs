@@ -41,6 +41,32 @@ sealed partial class App
     readonly ConcurrentQueue<McpWork> McpQueue = new();
     List<(McpTool Tool, Func<McpArgs, string> Fn)> McpReg;
 
+    // install_server: sihirbazı arka planda sürer (kaynak hazırlanır, isim adımına gelince ad ve dünya verilir, kurulum başlar)
+    (string Name, string World)? McpInst;
+    string McpInstErr;
+
+    void PollMcpInstall()
+    {
+        if (McpInst == null || Wiz == null) return;
+        var (name, world) = McpInst.Value;
+        if (Wiz.Step == "isim" && Wiz.Info != null)
+        {
+            var opts = WizardWorldOptions();
+            int idx = world == "pack" ? opts.FindIndex(o => !string.IsNullOrEmpty(o.Value) && o.Value != OwnWorld) : opts.FindIndex(o => o.Value == "");
+            McpInst = null;
+            if (idx < 0) { McpInstErr = "pakette kayıtlı dünya yok (world: new kullan)"; return; }
+            Wiz.Name = name; Wiz.WorldSel = idx; BeginInstall(); Screen = "wizard"; ResetFrame();
+        }
+        else if (Wiz.Step is "kaynak" or "hata" && Wiz.Job == null) { McpInstErr = string.IsNullOrEmpty(Wiz.Note) ? "kaynak okunamadı" : Wiz.Note; McpInst = null; }
+    }
+
+    string McpInstallState()
+    {
+        if (McpInst != null) return "preparing";
+        if (Wiz == null) return McpInstErr != null ? "error" : "idle";
+        return Wiz.Step switch { "hazirla" or "arayor" or "indir" => "preparing", "kurulum" => "installing", "bitti" => "done", "hata" => "error", _ => McpInstErr != null ? "error" : "idle" };
+    }
+
     sealed class McpWork { public string Tool, Args; public TaskCompletionSource<(bool, string)> Done = new(TaskCreationOptions.RunContinuationsAsynchronously); }
 
     string McpFile => Path.Combine(Data, "mcp.json");
@@ -104,6 +130,7 @@ sealed partial class App
     {
         if (TestMode) return;
         if (!McpInited) { McpInited = true; McpLoad(); if (McpEnabled) McpStart(); }
+        PollMcpInstall();
         for (int i = 0; i < 20 && McpQueue.TryDequeue(out McpWork w); i++)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -427,6 +454,52 @@ sealed partial class App
             PluginDef d = Plugins.Official.FirstOrDefault(x => x.Id == a.Need("id")) ?? throw new McpFail("resmî eklenti bulunamadı (topluluk eklentisi için plugin_install_community)");
             Plugins.Install(Data, d, VersionText);
             return d.Name + " " + d.Version + " kuruldu.";
+        });
+
+        Add(Def("install_server", W, "Yeni sunucu kurar (sihirbazla aynı akış, SyHost'ta görünür). source: .mrpack yolu, CurseForge/Prism .zip, hazır sunucu klasörü ya da 'modrinth:<slug>'. Kurulum arka planda sürer: install_status ile izle.",
+            ("source", "string", "Yol ya da modrinth:<slug>", true), ("name", "string", "Sunucunun adı", true), ("world", "string", "new (varsayılan) ya da pack (paketteki kayıtlı dünya)", false)), a =>
+        {
+            if (McpRunning) throw new McpFail("bir sunucu açıkken kurulum başlatılamaz (önce stop_server)");
+            if (McpInstallState() is "preparing" or "installing") throw new McpFail("başka bir kurulum sürüyor (install_status)");
+            string name = a.Need("name").Trim();
+            if (name.Length > 40 || name.Any(ch => char.IsControl(ch))) throw new McpFail("ad en çok 40 karakter, kontrol karakteri olmadan");
+            string world = (a.Str("world") ?? "new").ToLowerInvariant();
+            if (world is not ("new" or "pack")) throw new McpFail("world: new ya da pack");
+            string src = a.Need("source").Trim();
+            McpInstErr = null;
+            Wiz = new WizardState { Step = "kaynak", Mode = "kur", Name = "", WorldSel = 0 };
+            Screen = "wizard"; ResetFrame();
+            if (src.StartsWith("modrinth:", StringComparison.OrdinalIgnoreCase))
+            {
+                string slug = src.Substring(9).Trim().ToLowerInvariant();
+                if (!System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9][a-z0-9_-]{1,63}$")) throw new McpFail("Modrinth adı geçersiz (yalnızca küçük harf, rakam, - ve _)");
+                StartPackDownload(new ModrinthHit { Slug = slug, Title = slug });
+            }
+            else
+            {
+                string path = Path.GetFullPath(src);
+                if (!File.Exists(path) && !Directory.Exists(path)) throw new McpFail("kaynak bulunamadı: " + path);
+                if (path.EndsWith(".mrpack", StringComparison.OrdinalIgnoreCase)) OpenPack(path, null); else StartPrepare(path);
+            }
+            McpInst = (name, world);
+            return "kurulum başlatıldı ('" + name + "'). İlerleme için install_status.";
+        });
+        Add(Def("install_status", R, "install_server'ın durumu: idle, preparing, installing, done ya da error; adımlar ve sonuç."), a =>
+        {
+            string st = McpInstallState();
+            return Js(w =>
+            {
+                w.WriteStartObject(); w.WriteString("state", st);
+                if (st == "error") w.WriteString("error", McpInstErr ?? Wiz?.Sync?.Error ?? Wiz?.Note);
+                if (st == "installing" && Wiz?.Sync != null)
+                {
+                    w.WriteStartArray("steps");
+                    foreach (var sp in Wiz.Sync.Steps) { w.WriteStartObject(); w.WriteString("step", sp.N); w.WriteString("status", sp.S switch { 0 => "waiting", 1 => "running", 2 => "done", _ => "failed" }); w.WriteEndObject(); }
+                    w.WriteEndArray();
+                }
+                if (st == "done" && Servers.Count > 0) { w.WriteString("serverId", Servers[Servers.Count - 1].id); w.WriteString("serverName", Servers[Servers.Count - 1].ad); }
+                w.WriteEndObject();
+            });
         });
 
         // ======== TEHLİKELİ ========

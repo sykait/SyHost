@@ -5,9 +5,10 @@
 #  Güncelleme "kapali" verilir: test GitHub'a hiç bağlanmaz. Başka bir SyHost açıksa test durur (tek kopya kilidi).
 #  Kapsam: kimlik doğrulama, Host/Origin (DNS rebinding), protokol, 30+ aracın listesi, okuma/yazma araçları,
 #  kapalı katmanın reddi, tehlikeli katmanın açılınca çalışması, eşzamanlı çağrılar, bozuk/büyük istekler,
-#  token'ın günlüğe ya da çıktıya sızmaması.
+#  token'ın günlüğe ya da çıktıya sızmaması, install_server hata yolları.
+#  -WithInstall: gerçek bir Fabric sunucusu kurar (internet gerekir; deneme kökünde, birkaç dakika sürebilir).
 # =====================================================================
-[CmdletBinding()] param([string]$Exe)
+[CmdletBinding()] param([string]$Exe, [switch]$WithInstall)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 $Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -19,7 +20,7 @@ function Check([bool]$ok, [string]$name, [string]$extra = '') { if ($ok) { Write
 $others = @(Get-Process -Name SyHost, SyHost-Terminal -ErrorAction SilentlyContinue)
 if ($others.Count) { Write-Host 'Başka bir SyHost açık; test, tek kopya kilidi yüzünden çalışamaz. Onu kapatıp yeniden dene.' -ForegroundColor Yellow; exit 2 }
 $port = Get-Random -Minimum 30000 -Maximum 45000
-$token = [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]]).Replace('+', '-').Replace('/', '_').TrimEnd('=')
+$token = -join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })
 $u8 = New-Object Text.UTF8Encoding $false
 function Write-Setup([hashtable]$modes) {
     $d = "$Root\Data"; New-Item -ItemType Directory $d, "$Root\Servers\Demo\mods" -Force | Out-Null
@@ -175,13 +176,37 @@ try {
     Check ($dump -notmatch [regex]::Escape($token)) 'token, mcp.json dışında hiçbir dosyada yok'
     Check ((Tool 'mcp_activity').Text -notmatch [regex]::Escape($token)) 'token etkinlik çıktısında yok'
 
+    Write-Host "`n--- install_server / install_status (hata yolları)" -ForegroundColor Cyan
+    Check ((Tool 'install_status').Text -match '"state":"idle"') 'başlangıçta idle'
+    Check ((Tool 'install_server' @{ source = "$Root\yok.mrpack"; name = 'X' }).Err) 'olmayan kaynak reddedildi'
+    Check ((Tool 'install_server' @{ source = 'modrinth:../../x'; name = 'X' }).Err) 'geçersiz Modrinth adı reddedildi'
+    Check ((Tool 'install_server' @{ source = "$Root"; name = ('a' * 50) }).Err) 'çok uzun ad reddedildi'
+    Check ((Tool 'install_server' @{ source = "$Root"; name = 'X'; world = 'rastgele' }).Err) 'geçersiz world reddedildi'
+    New-Item -ItemType Directory "$Root\bos" -Force | Out-Null
+    $null = Tool 'install_server' @{ source = "$Root\bos"; name = 'Bos' }
+    $st = $null; for ($i = 0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 300; $st = (Tool 'install_status').Text | ConvertFrom-Json; if ($st.state -ne 'preparing') { break } }
+    Check ($st.state -eq 'error' -and $st.error) "mods klasörü olmayan kaynak: anlaşılır hata ($($st.error))"
+    Check (@((Get-Content "$Root\Data\sunucular.json" -Raw | ConvertFrom-Json)).Count -eq 1) 'hatalı kurulum sunucu listesine bir şey eklemedi'
+    if ($WithInstall) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $mr = "$Root\test.mrpack"; $z = [IO.Compression.ZipFile]::Open($mr, 'Create')
+        $e = $z.CreateEntry('modrinth.index.json'); $w = New-Object IO.StreamWriter ($e.Open()); $w.Write('{"formatVersion":1,"game":"minecraft","versionId":"1","name":"TestPack","files":[],"dependencies":{"minecraft":"1.20.1","fabric-loader":"0.15.11"}}'); $w.Close(); $z.Dispose()
+        $t = Tool 'install_server' @{ source = $mr; name = 'MCPKurulum' }
+        Check (-not $t.Err) "install_server başladı: $($t.Text)"
+        $seen = @{}; $st = $null
+        for ($i = 0; $i -lt 600; $i++) { Start-Sleep -Seconds 1; $st = (Tool 'install_status').Text | ConvertFrom-Json; $seen[$st.state] = $true; if ($st.state -in 'done', 'error') { break } }
+        Check ($st.state -eq 'done') "kurulum bitti (durumlar: $($seen.Keys -join ','))" ($st | ConvertTo-Json -Compress)
+        Check ((Tool 'list_servers').Text -match 'MCPKurulum') 'yeni sunucu listede'
+        Check (Test-Path "$Root\Servers\MCPKurulum\server.properties") 'sunucu klasörü ve server.properties oluştu'
+    }
+
     Write-Host "`n--- tehlikeli araç açılınca (yeniden başlat, remove_server_from_list açık)" -ForegroundColor Cyan
     Stop-App
     Write-Setup @{ remove_server_from_list = $true }
     Check (Start-App) 'yeniden açıldı'
     $t = Tool 'remove_server_from_list' @{ server = 'demo' }
     Check (-not $t.Err -and $t.Text -match 'dosyaları duruyor') 'remove_server_from_list: çalıştı' $t.Text
-    Check (@((Get-Content "$Root\Data\sunucular.json" -Raw | ConvertFrom-Json)).Count -eq 0) 'sunucu listeden çıktı'
+    Check (@((Get-Content "$Root\Data\sunucular.json" -Raw | ConvertFrom-Json)).Count -eq 0) 'Demo listeden çıktı'
     Check (Test-Path "$Root\Servers\Demo\server.properties") 'sunucunun DOSYALARI silinmedi'
     Check ((Tool 'force_stop_server' @{ server = 'demo' }).Err) 'açılmayan diğer tehlikeli araç hâlâ kapalı/hatalı'
 }

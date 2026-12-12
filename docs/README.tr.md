@@ -47,6 +47,9 @@ arkadaşların internetten bağlansın, yedeklerin kendiliğinden alınsın. Hep
   Orada da komut yazabilirsin (üç öneri çıkar); uyarı ve hatalar kesilmeden görünür, üst şeritte sayaç (`▲2 ◆1`) vardır.
 - **Konsol süzgeçleri:** Genel · Uyarılar · Hatalar (Ctrl+1/2/3, F8). Bilinen sorunlar sade cümle ve "ne yapmalı"
   ipucuyla görünür; **Ctrl+E** son uyarı ya da hatanın tüm ayrıntısını açar.
+- **Java belleğini temizle (SyHost Modern):** sunucu profilinde, varsayılan kapalı. Sunucunun Java belleği seçtiğin yüzdeye (%70-95) gelince SyHost Java'ya
+  çöp topla komutu gönderir; dolu görünen ama kullanılmayan bellek geri alınır. `jcmd` gerekir: JDK'da vardır, SyHost'un indirdiği Java'da (JRE) yoktur;
+  yoksa SyHost bunu konsolda söyler. Yalnızca SyHost'un başlattığı sunucuların Java'sına dokunur.
 - **Daha hafif sunucu:** sunucu ayarlarında (F7) **Boşken kapat** ve **Boşta RAM'i geri ver**; RAM yetersizse açılışta
   uyarı; **`optimize`** komutu FerriteCore, ModernFix ve Lithium'u önerir (`optimize kur` kurar, `optimize geri` kaldırır).
 - **Daha çok kaynak:** Modrinth `.mrpack` dosyasının yanında Modrinth'te uygulamadan arama, **modlarıyla dışa aktarılmış
@@ -364,6 +367,33 @@ yönlendirirsen playit'e yine gerek kalmaz.
   yedeği onun içine çıkar.
 
 <a id="ayarlar"></a>
+## Eklentiler
+
+Ana menüde **E** (yalnızca SyHost Modern). Eklenti, SyHost'un yanında çalışan ayrı bir programdır; SyHost onu indirir, SHA-256'sını
+doğrular ve sen isteyince açar. SyHost'un içine hiçbir şey yüklenmez, kendiliğinden hiçbir şey başlamaz.
+
+- Üstteki çubuk konsol süzgecine benzer: **[● Resmî] [● Topluluk]** (**Ctrl+1**, **Ctrl+2**) ve bir etiket (**Tab**: RAM, Mod, Yedek, Ağ, Araç).
+- **Resmî** eklentileri SyHost ekibi seçer; adresleri ve SHA-256'ları SyHost'ta sabittir. İlki veyselpavyoncuoglu'nun
+  [FRS](https://github.com/veyselpavyoncuoglu/FRS)'si (MIT): Windows'un RAM'ini temizler, belleğin nereye gittiğini gösterir. Açılırken Windows
+  yönetici izni ister. Sunucunun Java belleğini **küçültmez**; bunun için sunucu profilindeki *Java belleğini temizle*'yi kullan.
+- **Topluluk** eklentileri (**A**): bir GitHub deposu yaz (`sahip/depo`). SyHost son sürümündeki `.exe`'yi alır ve yalnızca GitHub SHA-256'sını
+  gösteriyorsa kurar. SyHost ekibi bunları incelemedi: SyHost bunu söyler ve önce sorar.
+- **Enter** kurar ya da açar, **U** günceller, **Del** kaldırır. Dosyalar `Data\plugins` içinde durur.
+
+## MCP sunucusu
+
+Ana menüde **M** (yalnızca SyHost Modern). MCP sunucusu bir yapay zekâ aracının (ör. Claude Code) SyHost'u senin gibi görmesini ve yönetmesini
+sağlar: sunucular, konsol, ayarlar, yedekler, eklentiler, hatta sunucu kurmak.
+
+- **Varsayılan kapalıdır.** Açıkken `http://127.0.0.1:13380/mcp` adresini (yalnızca bu bilgisayar) dinler ve MCP ekranındaki token'ı ister
+  (**T** gösterir, **C** bağlantı komutunu kopyalar, **R** yeni token yapar).
+- Araçlar üç katmandadır: **Okuma** (gözlem), **Yazma** (aç/kapat, komut, ayar, yedek, kurulum) ve **Tehlikeli** (zorla kapat, listeden çıkar,
+  eklenti çalıştır, güncelleme kur, online-mode). Okuma ve Yazma açık gelir, Tehlikeli **kapalıdır**; her aracı tek tek açarsın (**Space**).
+  Son çağrılar ekranın altında listelenir.
+- Claude Code'a bağlamak için: `claude mcp add --transport http --scope user syhost http://127.0.0.1:13380/mcp --header "Authorization: Bearer <token>"`.
+- SyHost `Host` ve `Origin` başlıklarını denetler, bu yüzden bir web sayfası ona ulaşamaz. Uygulamada yapabildiğin her şeyi açtığın bir araç
+  yapabilir; token'ı parola gibi koru.
+
 ## Ayarlar
 
 Ana menüde **F9**'a bas. Her değişiklik hemen kaydedilir.
@@ -379,11 +409,20 @@ Ana menüde **F9**'a bas. Her değişiklik hemen kaydedilir.
 | Maksimum oyuncu | Bundan sonra kurulan sunucular için |
 | Otomatik yedek · Saklanacak yedek | Kaç saatte bir (0 = kapalı) ve kaç tane |
 | Çökerse yeniden başlat | Açık ya da kapalı |
+| Güncelleme | Otomatik (varsayılan), Sor ya da Kapalı. Otomatik, yeni SyHost'u arka planda indirir ve SyHost'u bir sonraki açışında kurar |
 | Klasörü aç | SyHost klasörünü Explorer'da açar |
 | SyHost'u kaldır | Bkz. [Kaldırma](#kaldirma) |
 
 <a id="guncelleme"></a>
 ## Güncelleme
+
+**1.3.0'dan itibaren SyHost kendini günceller.** Açılışta ve 6 saatte bir GitHub'dan son sürüme bakar. **Ayarlar → Güncelleme**'den ne
+olacağını seçersin: *Otomatik* (varsayılan) indirir ve SyHost'u bir sonraki açışında kurar, *Sor* yalnızca haber verir, *Kapalı* hiç
+bakmaz. İndirilen dosya, sürüm sayfasındaki SHA-256'ya, boyuta ve kendi sürüm numarasına karşı denetlenir; bir şey tutmazsa hiçbir şey
+değişmez. Sunucu açıkken ya da kurulum sürerken hiçbir şey değiştirilmez ve SyHost asla eski bir sürüme dönmez. Yeni sürüm hazırsa
+ana menüde logonun altında bir satır görünür. 1.3.0'dan önceki sürümlerde güncelleyici yoktur: onları bir kez elle güncelle.
+
+Elle güncellemek için:
 
 1. Yeni SyHost'u [Releases sayfasından](https://github.com/sykait/SyHost/releases/latest) indir.
 2. SyHost açıksa kapat.
