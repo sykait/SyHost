@@ -528,6 +528,9 @@ Bize inanmak zorunda değilsin. Aşağıdakilerin hepsi kontrol edilebilir:
 - **Kendin tara.** Exe'yi [VirusTotal](https://www.virustotal.com/)'a yükle ya da SHA-256'sını
   [VirusTotal aramasına](https://www.virustotal.com/gui/home/search) yapıştır; onlarca tarayıcının ne dediğini görürsün. İmzasız ve tanınmayan her
   programı bir iki tarayıcı işaretleyebilir; öyle olursa aşağıya bak.
+- **1.3.0 için VirusTotal sayfaları** (SHA-256 ile): [SyHost-1.3.0.exe](https://www.virustotal.com/gui/file/0af99f8d7ef592aabcf623812e70bd393ce1afea0fa27e6315d96ce3e45e8352) ·
+  [SyHost-Legacy-1.3.0.exe](https://www.virustotal.com/gui/file/324489b72014677d888ee3c32ee9f8ec609120f9c554250f801f5e0f19f97d3d). VirusTotal bir sonuç göstermek için dosyanın bir kez yüklenmiş olmasını ister;
+  bu yüzden sayfa taranana kadar "Item not found" diyebilir. Exe'yi kendin yükleyip gösterdiği SHA-256'yı yukarıdakiyle karşılaştırabilirsin.
 - **Her sürümde Microsoft Defender çalıştırılır:** `tests\av\Test-Defender.ps1` betikleri ve iki exe'yi tarar,
   `tests\av\Test-Lint.ps1` ise kötü amaçlı yazılımın sık kullandığı kalıplar (gizli kabuk, kodlanmış komut, metinden kod üretme,
   "internetten indirildi" işaretini silme) kodda ya da exe'lerde görünürse derlemeyi durdurur.

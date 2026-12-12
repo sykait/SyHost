@@ -532,6 +532,9 @@ SyHost はごく普通のプログラムで、そのとおりに振る舞うよ�
 - **自分でスキャンします。** exe を [VirusTotal](https://www.virustotal.com/) にアップロードするか、SHA-256 を
   [VirusTotal の検索](https://www.virustotal.com/gui/home/search)に貼り付けると、多数のエンジンの判定が見られます。署名がなく知られていないプログラムは、
   一部のエンジンが警告することがあります。その場合は下をご覧ください。
+- **1.3.0 の VirusTotal ページ** (SHA-256 で検索): [SyHost-1.3.0.exe](https://www.virustotal.com/gui/file/0af99f8d7ef592aabcf623812e70bd393ce1afea0fa27e6315d96ce3e45e8352) ·
+  [SyHost-Legacy-1.3.0.exe](https://www.virustotal.com/gui/file/324489b72014677d888ee3c32ee9f8ec609120f9c554250f801f5e0f19f97d3d)。VirusTotal はファイルが一度アップロードされて初めて結果を表示するため、
+  スキャン前は「Item not found」と表示されることがあります。exe を自分でアップロードし、表示される SHA-256 を上記と比べてください。
 - **リリースごとに Microsoft Defender を実行します。** `tests\av\Test-Defender.ps1` がスクリプトと両方の exe をスキャンし、
   `tests\av\Test-Lint.ps1` は、マルウェアがよく使うパターン (隠しシェル、エンコードされたコマンド、文字列からのコード生成、
   「インターネットからダウンロード」マークの削除) がコードや exe に現れるとビルドを止めます。

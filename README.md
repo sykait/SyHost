@@ -530,6 +530,10 @@ Nobody has to take our word for it. Every point below can be checked:
 - **Scan it yourself.** Upload the exe to [VirusTotal](https://www.virustotal.com/) or paste its SHA-256 into
   [VirusTotal's search](https://www.virustotal.com/gui/home/search) to see what dozens of engines say. A few engines flag any
   unsigned, unknown program; if one does, see below.
+- **VirusTotal pages for 1.3.0** (by SHA-256): [SyHost-1.3.0.exe](https://www.virustotal.com/gui/file/0af99f8d7ef592aabcf623812e70bd393ce1afea0fa27e6315d96ce3e45e8352) ·
+  [SyHost-Legacy-1.3.0.exe](https://www.virustotal.com/gui/file/324489b72014677d888ee3c32ee9f8ec609120f9c554250f801f5e0f19f97d3d). VirusTotal only shows a result once someone has uploaded
+  the file, so a page may say "Item not found" until it has been scanned once; upload the exe there yourself and compare the
+  SHA-256 it shows with the one above.
 - **Microsoft Defender is run on every release** by `tests\av\Test-Defender.ps1` (scripts and both exes), and
   `tests\av\Test-Lint.ps1` fails the build when a pattern that malware often uses (hidden shells, encoded commands, code built
   from text, removing the "downloaded from the internet" mark) appears in the code or the exes.
