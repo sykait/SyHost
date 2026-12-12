@@ -22,7 +22,7 @@ friends join over the internet and keep backups, all on one animated terminal sc
 [Features](#features) · [Screenshots](#screenshots) · [Download](#download) · [First start](#first-start) ·
 [The SyHost folder](#the-syhost-folder) · [Your first server](#your-first-server) · [The server screen](#the-server-screen) ·
 [Friends over the internet](#friends-over-the-internet-playitgg) · [Java](#java) · [Backups](#backups) · [Settings](#settings) ·
-[Updating](#updating) · [Uninstalling](#uninstalling) · [Coming from 0.5.0](#coming-from-050) ·
+[Plugins](#plugins) · [MCP server](#mcp-server) · [Updating](#updating) · [Uninstalling](#uninstalling) · [Coming from 0.5.0](#coming-from-050) ·
 [Security and antivirus](#security-and-antivirus) · [FAQ](#faq) · [Building from source](#building-from-source) ·
 [Project layout](#project-layout)
 
@@ -40,6 +40,9 @@ friends join over the internet and keep backups, all on one animated terminal sc
 - **Safe stop:** F10 → Enter warns the players, saves the world and stops the server. Even if the window gets closed
   while the server runs, the server finishes saving before it stops. Nothing keeps running after that.
 - **Mini mode** in the corner of the screen (F4 or Ctrl+Alt+K), **hide and show** from anywhere (Ctrl+Alt+G), a tray icon.
+- **Updates itself** (SyHost Modern, 1.3.0+): Automatic, Ask or Off in Settings; every download is checked by SHA-256.
+- **Plugins** (E): an Official and a Community list with filters. The first official plugin is [FRS](https://github.com/veyselpavyoncuoglu/FRS), a RAM cleaner.
+- **MCP server** (M): lets an AI tool such as Claude Code see and manage SyHost like you do. Off by default, this computer only.
 - **Settings screen** (F9) and an **uninstaller** built in.
 - **Three languages:** English, Türkçe, 日本語.
 
@@ -70,8 +73,8 @@ Get it from the **[Releases page](https://github.com/sykait/SyHost/releases/late
 
 | Edition | File | Who it's for |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.2.0.exe`** | **Everyone (recommended).** The new edition, written in C#. |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.2.0.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
+| **SyHost Modern (C#)** | **`SyHost-1.3.0.exe`** | **Everyone (recommended).** The new edition, written in C#. |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.0.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
 
 SyHost Modern and SyHost Legacy look and work the same; only the version line on screen says `C#` or `Terminal`. They keep the same
 files in the same folder, so you can switch later. Each one is a single file and there is nothing else to download.
@@ -514,11 +517,33 @@ SyHost is an ordinary program and tries to behave like one:
   SyHost doesn't keep retrying: the console says so, and **Settings → Friend connection (playit) → Continue** tries
   again.
 
+### Check for yourself that SyHost is clean
+
+Nobody has to take our word for it. Every point below can be checked:
+
+- **The source is public.** Every line of SyHost (both editions, the build scripts and the tests) is in this repository.
+- **The exe is built in the open.** The files on the Releases page are built by GitHub Actions
+  ([`release.yml`](.github/workflows/release.yml)) from the tagged commit, not on a private computer. The release only
+  goes out if the tests pass.
+- **Compare the checksum.** The release notes end with the SHA-256 of each exe. In PowerShell:
+  `Get-FileHash .\SyHost-1.3.0.exe` must print the same value.
+- **Scan it yourself.** Upload the exe to [VirusTotal](https://www.virustotal.com/) or paste its SHA-256 into
+  [VirusTotal's search](https://www.virustotal.com/gui/home/search) to see what dozens of engines say. A few engines flag any
+  unsigned, unknown program; if one does, see below.
+- **Microsoft Defender is run on every release** by `tests\av\Test-Defender.ps1` (scripts and both exes), and
+  `tests\av\Test-Lint.ps1` fails the build when a pattern that malware often uses (hidden shells, encoded commands, code built
+  from text, removing the "downloaded from the internet" mark) appears in the code or the exes.
+- **No telemetry, no accounts, no ads.** SyHost sends nothing about you anywhere. Its only connections are the downloads listed
+  below, plus GitHub's release information for updates (the request carries only SyHost's version number). The optional MCP
+  server listens on this computer only, is off by default and needs a token.
+- **Updates and plugins are verified.** A new SyHost, and every plugin, is installed only if its SHA-256 matches the one on
+  its release page; otherwise nothing changes.
+
 SyHost is not code-signed yet, so SmartScreen may warn the first time and a security program may be extra careful with
 a file it has never seen. If yours flags SyHost:
 
 1. Check that the file is the real one: its SHA-256 must match the value at the end of the release notes
-   (in PowerShell: `Get-FileHash .\SyHost-1.2.0.exe`).
+   (in PowerShell: `Get-FileHash .\SyHost-1.3.0.exe`).
 2. Report it to the vendor as a false positive. For Microsoft Defender:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission) ("incorrectly detected").
 3. Open an issue on GitHub so others know.
@@ -555,7 +580,7 @@ Modrinth `.mrpack` packs for NeoForge, Forge and Fabric. Java 8, 17, 21 or 25 is
 and your PC doesn't have it.
 
 **Which edition should I take?**
-SyHost Modern, `SyHost-1.2.0.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
+SyHost Modern, `SyHost-1.3.0.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
 
 **Mac or Linux?**
 Windows 10 and 11 only.

@@ -47,6 +47,9 @@ Modrinth の Modpack（`.mrpack`）を選ぶだけで、必要な Java、MOD ロ
   ミニモードでもコマンドを入力できます (候補が3つ表示)。警告とエラーは切れずに表示され、上のバーに件数 (`▲2 ◆1`) が出ます。
 - **コンソールのフィルター:** 全般 · 警告 · エラー (Ctrl+1/2/3、F8)。既知の問題は分かりやすい文と「対処」付きで表示され、
   **Ctrl+E** で最新の警告・エラーの詳細を開けます。
+- **自動更新** (SyHost Modern、1.3.0 以降): 設定で自動・確認・オフ。すべてのダウンロードは SHA-256 で検証されます。
+- **プラグイン** (E): フィルター付きの公式とコミュニティの一覧。最初の公式プラグインは RAM クリーナーの [FRS](https://github.com/veyselpavyoncuoglu/FRS) です。
+- **MCP サーバー** (M): Claude Code などの AI ツールが、あなたと同じように SyHost を見て操作できます。既定ではオフ、このパソコンのみ。
 - **Java メモリを整理 (SyHost Modern):** サーバープロファイルにあり、既定ではオフ。サーバーの Java メモリが選んだ割合 (70〜95 %) に達すると、SyHost が Java に
   ガベージコレクションを指示し、使われていないのに埋まって見えるメモリを回収します。`jcmd` が必要で、JDK にはありますが SyHost がダウンロードする Java (JRE) には
   ありません。ない場合はコンソールでお知らせします。SyHost が起動したサーバーの Java にだけ働きます。
@@ -87,8 +90,8 @@ Modrinth の Modpack（`.mrpack`）を選ぶだけで、必要な Java、MOD ロ
 
 | 版 | ファイル | 対象 |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.2.0.exe`** | **すべての方へ（おすすめ）。** C# で書かれた新しい版です。 |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.2.0.exe` | 同じアプリの以前からある PowerShell 版（Windows に標準で入っている PowerShell で動きます）。スクリプトを読んでみたい方向けです。 |
+| **SyHost Modern (C#)** | **`SyHost-1.3.0.exe`** | **すべての方へ（おすすめ）。** C# で書かれた新しい版です。 |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.0.exe` | 同じアプリの以前からある PowerShell 版（Windows に標準で入っている PowerShell で動きます）。スクリプトを読んでみたい方向けです。 |
 
 SyHost Modern と SyHost Legacy は見た目も動きも同じで、違うのは画面のバージョン行に `C#` か `Terminal` と出ることだけです。
 同じフォルダーで同じファイルを使うので、あとから乗り換えることもできます。どちらもファイルはひとつだけで、
@@ -517,11 +520,31 @@ SyHost はごく普通のプログラムで、そのとおりに振る舞うよ�
   playit をブロックした場合、SyHost は何度も再試行しません。コンソールにそう表示され、**設定 → フレンド接続（playit）
   → 続ける** で再試行できます。
 
+### SyHost が安全であることを自分で確認する
+
+私たちの言葉を信じる必要はありません。以下はすべて自分で確認できます:
+
+- **ソースコードは公開されています。** SyHost のすべての行 (両エディション、ビルドスクリプト、テスト) がこのリポジトリにあります。
+- **exe は公開の場で作られます。** Releases ページのファイルは、個人のパソコンではなく GitHub Actions
+  ([`release.yml`](../.github/workflows/release.yml)) がタグ付きコミットからビルドします。テストが通らなければ公開されません。
+- **チェックサムを比較します。** リリースノートの末尾に各 exe の SHA-256 があります。PowerShell で
+  `Get-FileHash .\SyHost-1.3.0.exe` が同じ値を出すはずです。
+- **自分でスキャンします。** exe を [VirusTotal](https://www.virustotal.com/) にアップロードするか、SHA-256 を
+  [VirusTotal の検索](https://www.virustotal.com/gui/home/search)に貼り付けると、多数のエンジンの判定が見られます。署名がなく知られていないプログラムは、
+  一部のエンジンが警告することがあります。その場合は下をご覧ください。
+- **リリースごとに Microsoft Defender を実行します。** `tests\av\Test-Defender.ps1` がスクリプトと両方の exe をスキャンし、
+  `tests\av\Test-Lint.ps1` は、マルウェアがよく使うパターン (隠しシェル、エンコードされたコマンド、文字列からのコード生成、
+  「インターネットからダウンロード」マークの削除) がコードや exe に現れるとビルドを止めます。
+- **テレメトリ・アカウント・広告はありません。** SyHost はあなたについて何も送信しません。通信は下記のダウンロードと、更新のための GitHub のリリース情報
+  (リクエストには SyHost のバージョン番号のみ) だけです。任意の MCP サーバーはこのパソコンだけで待ち受け、既定ではオフで、トークンが必要です。
+- **更新とプラグインは検証されます。** 新しい SyHost も各プラグインも、SHA-256 がリリースページのものと一致する場合だけインストールされ、
+  一致しなければ何も変わりません。
+
 SyHost にはまだコード署名がないため、初回は SmartScreen が警告することがあり、セキュリティソフトが見たことのない
 ファイルとして慎重に扱うこともあります。SyHost が検出された場合は:
 
 1. 本物のファイルか確認してください。SHA-256 がリリースノートの最後の値と一致する必要があります
-   （PowerShell で `Get-FileHash .\SyHost-1.2.0.exe`）。
+   （PowerShell で `Get-FileHash .\SyHost-1.3.0.exe`）。
 2. 誤検出としてメーカーに報告してください。Microsoft Defender の場合:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission)（「誤って検出された」）。
 3. ほかの人にも分かるよう、GitHub に issue を立ててください。
@@ -559,7 +582,7 @@ NeoForge・Forge・Fabric 用の Modrinth `.mrpack` パックです。パック�
 ダウンロードします。
 
 **どちらの版をダウンロードすればいい？**
-SyHost Modern の `SyHost-1.2.0.exe` です。SyHost Legacy (Terminal) は PowerShell スクリプトを読んでみたい方のための、同じアプリです。
+SyHost Modern の `SyHost-1.3.0.exe` です。SyHost Legacy (Terminal) は PowerShell スクリプトを読んでみたい方のための、同じアプリです。
 
 **Mac / Linux は？**
 Windows 10 / 11 専用です。
