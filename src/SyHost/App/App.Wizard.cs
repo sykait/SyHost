@@ -66,11 +66,12 @@ sealed partial class App
             if (sy.TryGetProperty("mods", out JsonElement sm) && sm.TryGetInt32(out int smn)) mods = smn;
             if (sy.TryGetProperty("clientOnly", out JsonElement sc) && sc.TryGetInt32(out int scn)) clientOnly = scn;
         }
+        bool imported = sy.ValueKind == JsonValueKind.Object;
         string mc = WizStr(WizProp(deps, "minecraft"));
         return new PackInfo
         {
             Path = path, Name = WizStr(WizProp(idx, "name")), Version = WizStr(WizProp(idx, "versionId")), Mc = mc, Loader = loader, LoaderVer = lv,
-            Java = GetJavaMajor(mc ?? ""), Mods = mods, ClientOnly = clientOnly,
+            Java = GetJavaMajor(mc ?? ""), Mods = mods, ClientOnly = clientOnly, Imported = imported,
             Saves = saves, SizeMb = Math.Round(new FileInfo(path).Length / 1048576.0),
         };
     }
@@ -229,7 +230,7 @@ sealed partial class App
     private partial void CheckInstall()
     {
         var w = Wiz;
-        if (w != null && Ps.Eq(w.Step, "hazirla")) { PollPrepare(); return; }
+        if (w != null && Ps.In(w.Step, "hazirla", "arayor", "indir")) { PollPrepare(); return; }
         if (w != null && Ps.Eq(w.Mode, "guncelle") && Ps.In(w.Step, "ukontrol", "uindir")) { PollUpdate(); return; }
         if (w == null || !Ps.Eq(w.Step, "kurulum") || w.Sync == null || !w.Sync.Done) return;
         try { w.Job?.Wait(); } catch { }   // EndInvoke: Done en sonda yazılır, iş hemen biter
@@ -274,7 +275,7 @@ sealed partial class App
         var rows = new List<string>();
         var wz = Wiz;
         if (wz != null && Ps.Eq(wz.Mode, "guncelle")) return RenderUpdate(W, H);
-        if (wz != null && Ps.In(wz.Step, "kaynak", "hazirla")) return RenderSource(W, H);
+        if (wz != null && Ps.In(wz.Step, "kaynak", "hazirla", "ara", "arayor", "sonuc", "indir")) return RenderSource(W, H);
         if (wz?.Info == null) { while (rows.Count < H) rows.Add(""); return rows; }   // sihirbaz yoksa (olmamalı) boş ekran
         var inf = wz.Info;
         int saveCount = WizSaveCount(inf);
@@ -463,7 +464,7 @@ sealed partial class App
         var w = Wiz;
         if (w == null) return;
         if (Ps.Eq(w.Mode, "guncelle") && Ps.In(w.Step, "ukontrol", "uonay", "uindir")) { HandleUpdateKey(k); return; }
-        if (Ps.In(w.Step, "kaynak", "hazirla")) { HandleSourceKey(k); return; }
+        if (Ps.In(w.Step, "kaynak", "hazirla", "ara", "arayor", "sonuc", "indir")) { HandleSourceKey(k); return; }
         if (Ps.Eq(w.Step, "isim"))
         {
             w.Name ??= "";

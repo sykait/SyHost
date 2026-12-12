@@ -145,8 +145,9 @@ C:\Users\<name>\SyHost\
 
 ## Your first server
 
-1. Get a modpack: a [Modrinth](https://modrinth.com/modpacks) **`.mrpack`** file, a **CurseForge or Prism `.zip`**
-   exported **together with its mods**, or a **ready server folder** that has a `mods` folder (your own server or a server pack).
+1. Get a modpack: a [Modrinth](https://modrinth.com/modpacks) **`.mrpack`** file (or **search Modrinth right in SyHost**),
+   a **CurseForge or Prism `.zip`** exported **together with its mods**, or a **ready server folder** that has a
+   `mods` folder (your own server or a server pack).
 2. In the main menu choose **Add a new server** (or press `+`), pick where it comes from and choose the file or folder.
    SyHost reads the Minecraft and mod loader versions itself; mods that only work on a player's PC are left out.
    (SyHost never downloads from CurseForge: export the profile with its mods.)

@@ -145,18 +145,13 @@ try {
 
     # 6 Son ayarlar
     $cur = 6; Step 6 1
-    $props = [ordered]@{ 'motd' = $motd; 'level-name' = 'world'; 'max-players' = "$maxPlayers"; 'online-mode' = 'true'; 'difficulty' = 'normal'; 'spawn-protection' = '0'; 'view-distance' = '10'; 'simulation-distance' = '8'; 'allow-flight' = 'true'; 'server-port' = '25565'; 'enable-command-block' = 'true' }
-    # Yeni dünya ayarları (sihirbaz): "anahtar=değer;anahtar=değer"; aynı anahtar varsa onun yerine geçer
-    foreach ($kv in ([string]$worldOpts -split ';')) { $eq = $kv.IndexOf('='); if ($eq -gt 0) { $props[$kv.Substring(0, $eq)] = $kv.Substring($eq + 1) } }
-    $pf = [IO.Path]::Combine($target, 'server.properties')
-    $lines = New-Object System.Collections.Generic.List[string]
-    if ([IO.File]::Exists($pf) -or [IO.Directory]::Exists($pf)) { foreach ($ln in [IO.File]::ReadAllLines($pf)) { $lines.Add($ln) } }
-    foreach ($k in $props.Keys) {
-        $found = $false
-        for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match "^$([regex]::Escape($k))=") { $lines[$i] = "$k=$($props[$k])"; $found = $true } }
-        if (-not $found) { $lines.Add("$k=$($props[$k])") }
-    }
-    [IO.File]::WriteAllLines($pf, $lines.ToArray(), (New-Object Text.UTF8Encoding $false))
+    $defaults = @('motd=' + $motd, 'level-name=world', "max-players=$maxPlayers", 'online-mode=true', 'difficulty=normal', 'spawn-protection=0', 'view-distance=10', 'simulation-distance=8', 'allow-flight=true', 'server-port=25565', 'enable-command-block=true')
+    # Her zaman yazılanlar: yeni dünya ayarları (sihirbaz, "anahtar=değer;...") ve, içe aktarılan sunucuda, dünyanın yeni yeri
+    $forced = @()
+    if ($info.Imported) { $forced += 'level-name=world' }
+    foreach ($kv in ([string]$worldOpts -split ';')) { if ($kv.IndexOf('=') -gt 0) { $forced += $kv } }
+    # İçe aktarılan sunucunun kendi ayarları (çevrimdışı mod, MOTD, oyuncu sayısı...) ezilmez; yalnızca eksikler doldurulur
+    [SyHost.PackImport]::WriteServerProperties([IO.Path]::Combine($target, 'server.properties'), [string[]]$defaults, [string[]]$forced, [bool]$info.Imported)
     [IO.File]::WriteAllText([IO.Path]::Combine($target, 'eula.txt'), "eula=true`r`n", [Text.Encoding]::ASCII)
     $modsDir = [IO.Path]::Combine($target, 'mods')
     if ($voiceHost -and [IO.Directory]::Exists($modsDir) -and @(Get-ChildItem -LiteralPath $modsDir -Filter '*voicechat*' -ErrorAction SilentlyContinue).Count) {

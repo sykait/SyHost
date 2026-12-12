@@ -1,0 +1,60 @@
+{
+  "t": 5.3,
+  "now": "2026-11-27 14:30:00",
+  "w": 129,
+  "h": 41,
+  "version": "1.0.0",
+  "edition": "Test",
+  "lang": "ja",
+  "cfg": {
+    "sunucuKokKlasoru": "C:\\SyHostTest\\Servers",
+    "maksOyuncu": 8,
+    "arkadasAdresi": "",
+    "playitKullan": false
+  },
+  "servers": [],
+  "state": {
+    "screen": "wizard",
+    "wizard": {
+      "step": "sonuc",
+      "info": {
+        "Path": "C:\\SyHostTest\\Downloads\\Fabric Skyblock 1.4.0.mrpack",
+        "Name": "Fabric Skyblock",
+        "Version": "1.4.0",
+        "Mc": "1.20.1",
+        "Loader": "fabric",
+        "LoaderVer": "0.16.10",
+        "Java": 17,
+        "Mods": 87,
+        "ClientOnly": 12,
+        "Saves": [
+          "Skyblock Start",
+          "Void Island"
+        ],
+        "SizeMb": 2
+      },
+      "name": "create",
+      "worldSel": 1,
+      "hits": [
+        {
+          "Slug": "create_plus",
+          "Title": "Create+",
+          "Description": "Create tabanli, arkadaslarla oynamak icin mod paketi",
+          "Downloads": 1561735
+        },
+        {
+          "Slug": "all-the-mods",
+          "Title": "All the Mods 10",
+          "Description": "Yuzlerce mod, buyuk bir macera",
+          "Downloads": 847457
+        },
+        {
+          "Slug": "tiny-pack",
+          "Title": "Tiny Pack",
+          "Description": "Kucuk ve hizli",
+          "Downloads": 812
+        }
+      ]
+    }
+  }
+}

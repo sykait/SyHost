@@ -37,6 +37,8 @@ namespace SyHost
         static Rule[] Build()
         {
             List<Rule> l = new List<Rule>();
+            Add(l, @"invalid dist DEDICATED_SERVER|Attempted to load class net/minecraft/client|Error loading class: net/minecraft/client",
+                "Bir mod, sunucuda olmayan oyuncu kodunu yüklemeye çalışıyor", "Sunucu açılıyorsa çoğu zaman zararsızdır; çöküyorsa o mod sunucu için değildir, çıkar ('optimize' bu tür modları bulur)");
             Add(l, @"OutOfMemoryError|Java heap space|GC overhead limit|Insufficient memory for the Java Runtime",
                 "RAM yetmedi", "F3 ile daha yüksek paket seç, sonra 'yeniden' yaz");
             Add(l, @"Failed to bind to port|Address already in use|FAILED TO BIND|BindException",
@@ -47,13 +49,13 @@ namespace SyHost
                 "Java sürümü bu sunucuya uygun değil", "Sunucuyu yeniden kur, SyHost doğru Java'yı kendisi indirir");
             Add(l, @"You need to agree to the EULA",
                 "EULA kabul edilmemiş", "eula.txt içine eula=true yaz ya da sunucuyu SyHost'tan yeniden aç");
-            Add(l, @"Missing or unsupported mandatory dependencies|Missing dependency|Missing mandatory|requires mod|is missing .*dependenc",
+            Add(l, @"Missing or unsupported mandatory dependencies|Missing dependency|Missing mandatory|is missing .*dependenc",
                 "Bir mod, eksik bir şeye ihtiyaç duyuyor", "Eksik modu ekle ya da mod paketini 'guncelle' ile güncelle");
             Add(l, @"Mixin apply failed|Mixin transformation of|MixinApplyError|InvalidInjectionException|Mixin prepare failed",
                 "İki mod birbiriyle çakışıyor", "Son eklediğin modu çıkar ya da mod paketini güncelle");
             Add(l, @"Failed to load mod|Skipping bad mod|ModLoadingException|Could not load mod|Error loading mod|has failed to load|Failed to load plugin",
                 "Bir mod yüklenemedi", "Mod sürümü uyumsuz olabilir; paketi 'guncelle' ile güncelle ya da modu çıkar");
-            Add(l, @"Unknown registry key|Missing registry|Registry mismatch|Unable to remap|Missing mods? (detected|from)",
+            Add(l, @"Registry mismatch|Unable to remap|Missing mods? (detected|from)|Missing registry entr",
                 "Dünya ile modlar uyuşmuyor", "Mod paketi değişmiş olabilir; eski paketi kur ya da yedekten dön");
             Add(l, @"Failed to load level|Failed to read level|Exception reading .*level\.dat|level\.dat.*(corrupt|invalid)|world.*corrupt",
                 "Dünya dosyası okunamadı", "Bozulmuş olabilir; 'yedekler' klasöründeki son yedeği geri yükle");
@@ -61,13 +63,13 @@ namespace SyHost
                 "Dünya başka bir sunucu tarafından kullanılıyor", "Başka sunucu açıksa kapat ('zorla'), sonra tekrar aç");
             Add(l, @"No space left on device|not enough space on the disk|There is not enough space|Disk full",
                 "Disk dolu", "Yer aç, eski yedekleri silebilirsin; sonra tekrar dene");
-            Add(l, @"Failed to save|Failed to store chunk|ChunkIOErrorReporter|Failed to write|Could not save|problem while saving|saving chunk data",
+            Add(l, @"Failed to save (world|chunk|level)|Failed to store chunk|ChunkIOErrorReporter|Could not save (world|chunk|level)|problem while saving|saving chunk data",
                 "Dünya kaydedilemedi", "Disk dolu ya da dosya başka programda açık olabilir; sunucuyu kapatıp yedeğe bak");
             Add(l, @"Failed to verify username|Authentication servers are down|Failed to authenticate|Invalid session",
                 "Oyuncu doğrulanamadı", "Oyuncunun hesabı ya da internet bağlantısı sorunlu olabilir; F7 profilde online modu kontrol et");
-            Add(l, @"TomlParseError|Configuration file .* is not correct|JsonSyntaxException|Failed to parse|Could not read config|corrupted config",
-                "Bir ayar dosyası bozuk", "Config klasöründeki dosyayı sil, sunucu yenisini kendisi yapar");
-            Add(l, @"UnknownHostException|Unable to resolve|Failed to download",
+            Add(l, @"TomlParseError|Configuration file .* is not correct|JsonSyntaxException|Failed to parse config|Could not read config|corrupted config",
+                "Bir ayar dosyası bozuk", "Config klasöründeki o dosyanın yedeğini al, sonra sil; sunucu yenisini kendisi yapar");
+            Add(l, @"UnknownHostException|Failed to download",
                 "İnternet bağlantısı sorunu", "Bağlantını kontrol et, sonra tekrar dene");
             Add(l, @"Failed to start the minecraft server|Encountered an unexpected exception",
                 "Sunucu açılırken hata oldu", "Üstteki hatalara bak; paketi 'guncelle' ile güncellemeyi dene");

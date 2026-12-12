@@ -545,7 +545,9 @@ static partial class Lang
         Tx("Oyuncu doğrulanamadı", "A player could not be verified", "プレイヤーを認証できませんでした");
         Tx("Oyuncunun hesabı ya da internet bağlantısı sorunlu olabilir; F7 profilde online modu kontrol et", "The player's account or internet may be the problem; check online mode in the F7 profile", "プレイヤーのアカウントやインターネット接続に問題がある可能性があります。F7 プロフィールでオンラインモードを確認します");
         Tx("Bir ayar dosyası bozuk", "A config file is broken", "設定ファイルが壊れています");
-        Tx("Config klasöründeki dosyayı sil, sunucu yenisini kendisi yapar", "Delete the file in the config folder, the server makes a new one", "config フォルダー内のファイルを削除すると、サーバーが新しく作り直します");
+        Tx("Config klasöründeki o dosyanın yedeğini al, sonra sil; sunucu yenisini kendisi yapar", "Back up that file in the config folder, then delete it; the server makes a new one", "config フォルダー内のそのファイルをバックアップしてから削除すると、サーバーが新しく作り直します");
+        Tx("Bir mod, sunucuda olmayan oyuncu kodunu yüklemeye çalışıyor", "A mod tries to load player-only code that a server doesn't have", "MOD がサーバーに存在しないプレイヤー用コードを読み込もうとしています");
+        Tx("Sunucu açılıyorsa çoğu zaman zararsızdır; çöküyorsa o mod sunucu için değildir, çıkar ('optimize' bu tür modları bulur)", "If the server starts it is usually harmless; if it crashes, that mod is not for servers, take it out ('optimize' finds such mods)", "サーバーが起動するなら多くは問題ありません。クラッシュする場合、その MOD はサーバー用ではないので外してください ('optimize' が該当 MOD を見つけます)");
         Tx("İnternet bağlantısı sorunu", "Internet connection problem", "インターネット接続の問題");
         Tx("Bağlantını kontrol et, sonra tekrar dene", "Check your connection, then try again", "接続を確認して、もう一度試します");
         Tx("Sunucu açılırken hata oldu", "The server hit an error while starting", "サーバーの起動中にエラーが発生しました");
@@ -616,6 +618,23 @@ static partial class Lang
         Tx("Burada bir 'mods' klasörü ya da mod dosyası bulamadım.", "I could not find a 'mods' folder or a mod file here.", "ここに 'mods' フォルダーも MOD ファイルも見つかりませんでした。");
         Tx("Paketin Minecraft ve mod yükleyici sürümü anlaşılamadı. CurseForge ya da Prism paketi ver, ya da klasörde sunucunun 'libraries' klasörü olsun.", "The pack's Minecraft and mod loader versions could not be worked out. Give a CurseForge or Prism pack, or have the server's 'libraries' folder in the folder.", "パックの Minecraft と MOD ローダーのバージョンを判別できませんでした。CurseForge か Prism のパックを使うか、フォルダーにサーバーの 'libraries' フォルダーを含めてください。");
         Tx("Bu pakette modların kendisi yok (sadece liste). CurseForge'da profili modlarla birlikte dışa aktar ya da çalışan klasörünü ver.", "This pack does not contain the mods themselves (only a list). In CurseForge export the profile together with its mods, or give the working folder.", "このパックには MOD 本体がありません (一覧のみ)。CurseForge ではプロファイルを MOD ごとエクスポートするか、動作中のフォルダーを指定してください。");
+        // ---------- 1.2: Modrinth'te ara ----------
+        Tx("Modrinth'te ara", "Search Modrinth", "Modrinth で検索");
+        Tx("Paketi uygulamadan arayıp seç, SyHost indirir", "Search for the pack here and pick it; SyHost downloads it", "ここでパックを検索して選ぶと SyHost がダウンロードします");
+        Tx("MODRINTH'TE ARA", "SEARCH MODRINTH", "MODRINTH で検索");
+        Tx("Paket adını yaz:", "Type the pack name:", "パック名を入力:");
+        Tx("Aranacak bir şey yaz.", "Type something to search for.", "検索する語句を入力してください。");
+        Tx("ara", "search", "検索");
+        Tx("ARANIYOR", "SEARCHING", "検索中");
+        Tx("Modrinth'te aranıyor", "Searching Modrinth", "Modrinth を検索しています");
+        Tx("PAKET İNDİRİLİYOR", "DOWNLOADING THE PACK", "パックをダウンロード中");
+        Tx("{0} indiriliyor", "Downloading {0}", "{0} をダウンロードしています");
+        Tx("SONUÇLAR", "RESULTS", "検索結果");
+        Tx("{0} indirme", "{0} downloads", "{0} ダウンロード");
+        Tx("Bu aramada paket çıkmadı.", "This search found no packs.", "この検索ではパックが見つかりませんでした。");
+        Tx("indir ve kur", "download and set up", "ダウンロードして設定");
+        Tx("yeni arama", "new search", "新しい検索");
+        Tx("Bu paketin indirilebilir bir sürümü yok.", "This pack has no downloadable version.", "このパックにはダウンロード可能なバージョンがありません。");
         // ---------- 1.2: optimize komutu (RAM ve hız modları) ----------
         Tx("Sunucuyu RAM ve hız modlarıyla hafifletir. optimize: önerileri gösterir, optimize kur: kurar (sunucu kapalıyken), optimize geri: kaldırır.", "Lightens the server with RAM and speed mods. optimize: shows suggestions, optimize kur: installs (while the server is off), optimize geri: removes them.", "RAM と速度向上の MOD でサーバーを軽くします。optimize: 提案を表示、optimize kur: インストール (サーバー停止中)、optimize geri: 削除。");
         Tx("Kullanım: {0}", "Usage: {0}", "使い方: {0}");
@@ -633,10 +652,12 @@ static partial class Lang
         Tx("{0} {1} indiriliyor...", "Downloading {0} {1}...", "{0} {1} をダウンロードしています...");
         Tx("{0} kuruldu.", "{0} installed.", "{0} をインストールしました。");
         Tx("Eklenecek bir şey yok: önerilen modların hepsi zaten kurulu ya da bu sürüm için yok.", "Nothing to add: all suggested mods are already installed or do not exist for this version.", "追加するものはありません。推奨 MOD はすべてインストール済みか、このバージョンには存在しません。");
-        Tx("{0} mod eklendi. Sunucuyu yeniden başlat. Sorun olursa: 'optimize geri'", "{0} mods added. Restart the server. If something breaks: 'optimize geri'", "{0} 個の MOD を追加しました。サーバーを再起動してください。問題があれば: 'optimize geri'");
+        Tx("Bitti ({0} mod eklendi). Sunucuyu yeniden başlat. Sorun olursa: 'optimize geri'", "Done ({0} mods added). Restart the server. If something breaks: 'optimize geri'", "完了 ({0} 個の MOD を追加)。サーバーを再起動してください。問題があれば: 'optimize geri'");
+        Tx("Sunucuda gerekmeyen oyuncu modları var ({0}): {1}", "Player-only mods the server doesn't need ({0}): {1}", "サーバーに不要なプレイヤー専用 MOD があります ({0}): {1}");
+        Tx("{0} oyuncu modu devre dışı bırakıldı (silinmedi: .syhost\\devre-disi).", "{0} player-only mods switched off (not deleted: .syhost\\devre-disi).", "{0} 個のプレイヤー専用 MOD を無効にしました (削除はしていません: .syhost\\devre-disi)。");
         Tx("Kurmak için sunucu kapalıyken: optimize kur  ·  geri almak için: optimize geri", "To install while the server is off: optimize kur  ·  to undo: optimize geri", "インストールはサーバー停止中に: optimize kur  ·  元に戻すには: optimize geri");
         Tx("Geri alınacak bir optimizasyon yok.", "There is no optimization to undo.", "元に戻す最適化はありません。");
-        Tx("{0} mod kaldırıldı. Sunucuyu yeniden başlat.", "{0} mods removed. Restart the server.", "{0} 個の MOD を削除しました。サーバーを再起動してください。");
+        Tx("{0} mod kaldırıldı, {1} oyuncu modu geri konuldu. Sunucuyu yeniden başlat.", "{0} mods removed, {1} player-only mods put back. Restart the server.", "{0} 個の MOD を削除し、{1} 個のプレイヤー専用 MOD を戻しました。サーバーを再起動してください。");
         Tx("Beklenmeyen hata: {0}", "Unexpected error: {0}", "予期しないエラー: {0}");
         Tx("İndirilen dosya bozuk (karma tutmadı): {0}", "The downloaded file is corrupt (hash mismatch): {0}", "ダウンロードしたファイルが壊れています (ハッシュ不一致): {0}");
     }

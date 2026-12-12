@@ -83,7 +83,9 @@ namespace SyHost
         };
 
         static readonly Regex SideRx = new Regex("side\\s*=\\s*\"([A-Za-z]+)\"", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
-        static readonly Regex SkipRx = new Regex("^(logs|crash-reports|screenshots|\\.git|\\.fabric/processedMods|versions|saves/.*/session\\.lock)(/|$)|(^|/)(options\\.txt|servers\\.dat|usercache\\.json|\\.DS_Store|Thumbs\\.db)$|\\.log$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+        // Yeni sunucuya geçmeyecekler: günlükler, yedekler, SyHost'un kendi klasörü, yükleyicinin yeniden kuracağı kütüphaneler,
+        // oyuncu tarafı (resourcepacks, shaderpacks), başlatma betikleri ve jar'ları (SyHost kendi Java bayraklarıyla açar)
+        static readonly Regex SkipRx = new Regex("^(logs|crash-reports|crash_reports|screenshots|\\.git|\\.fabric|\\.syhost|\\.mixin\\.out|versions|libraries|cache|yedekler|backups?|resourcepacks|shaderpacks|saves/.*/session\\.lock)(/|$)|(^|/)(options\\.txt|servers\\.dat|usercache\\.json|user_jvm_args\\.txt|eula\\.txt|\\.DS_Store|Thumbs\\.db)$|^[^/]+\\.(jar|bat|cmd|sh|ps1)$|\\.log$|(^|/)session\\.lock$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         /// <summary>Jar sunucuda işe yaramaz mı? İçindeki bilgiden (Fabric "environment", Forge "side") ve bilinen adlardan anlaşılır.</summary>
         public static bool IsClientOnlyJar(string fileName, byte[] jar)
@@ -257,6 +259,11 @@ namespace SyHost
                 if (jarCount == 0)
                     throw new PackError("Bu pakette modların kendisi yok (sadece liste). CurseForge'da profili modlarla birlikte dışa aktar ya da çalışan klasörünü ver.", null);
 
+                // Çalışan bir sunucu klasörünün dünyası ("world" ya da server.properties'teki level-name) paketin kayıtlı dünyası olur:
+                // sihirbaz onu "Paketteki kayıtlı dünyayla başla" diye sunar (yeni bir dünyanın üstüne kopyalanmaz)
+                string level = LevelName(s, game);
+                string levelPre = (level != null && s.Has(game + level + "/level.dat")) ? game + level + "/" : null;
+
                 // Yaz
                 string tmp = outMrpack + ".tmp";
                 if (File.Exists(tmp)) File.Delete(tmp);
@@ -266,7 +273,18 @@ namespace SyHost
                     {
                         if (!n.StartsWith(game, StringComparison.Ordinal)) continue;
                         string rel = n.Substring(game.Length);
-                        if (rel.Length == 0 || SkipRx.IsMatch(rel) || rel.IndexOf("..", StringComparison.Ordinal) >= 0) continue;
+                        if (rel.Length == 0 || rel.IndexOf("..", StringComparison.Ordinal) >= 0) continue;
+                        if (levelPre != null && n.StartsWith(levelPre, StringComparison.Ordinal))
+                        {
+                            string inWorld = n.Substring(levelPre.Length);
+                            if (inWorld.Length == 0 || inWorld.EndsWith("session.lock", StringComparison.OrdinalIgnoreCase)) continue;
+                            rel = "saves/" + level + "/" + inWorld;   // kayıtlı dünya: SkipRx'e takılmasın
+                            byte[] wdata = s.Read(n);
+                            ZipArchiveEntry we = zo.CreateEntry("overrides/" + rel, CompressionLevel.Fastest);
+                            using (Stream ws = we.Open()) ws.Write(wdata, 0, wdata.Length);
+                            continue;
+                        }
+                        if (SkipRx.IsMatch(rel)) continue;
                         byte[] data = s.Read(n);
                         bool isMod = rel.StartsWith("mods/", StringComparison.Ordinal) && rel.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) && rel.IndexOf('/', 5) < 0;
                         if (isMod)
@@ -289,6 +307,44 @@ namespace SyHost
                 IDisposable d = s as IDisposable;
                 if (d != null) d.Dispose();
             }
+        }
+
+        // server.properties'teki level-name (yoksa "world")
+        static string LevelName(Src s, string game)
+        {
+            string p = game + "server.properties";
+            if (s.Has(p))
+            {
+                Match m = Regex.Match(Utf8(s.Read(p)), "^\\s*level-name\\s*=\\s*(.+?)\\s*$", RegexOptions.Multiline);
+                if (m.Success && m.Groups[1].Value.IndexOfAny(new char[] { '/', '\\', ':' }) < 0 && m.Groups[1].Value.IndexOf("..", StringComparison.Ordinal) < 0) return m.Groups[1].Value;
+            }
+            return "world";
+        }
+
+        /// <summary>
+        /// Kurulumun yazdığı server.properties. defaults: SyHost'un varsayılanları ("anahtar=değer"); forced: her zaman yazılanlar.
+        /// keepExisting (başka kaynaktan içe aktarılan sunucu): varsayılanlar yalnızca eksik anahtarları doldurur, böylece kendi
+        /// sunucunun çevrimdışı modu, MOTD'si, oyuncu sayısı gibi ayarları ezilmez. Dosya yoksa oluşturulur.
+        /// </summary>
+        public static void WriteServerProperties(string pf, string[] defaults, string[] forced, bool keepExisting)
+        {
+            List<string> lines = new List<string>();
+            if (File.Exists(pf)) lines.AddRange(File.ReadAllLines(pf));
+            foreach (string d in defaults) Apply(lines, d, !keepExisting);
+            foreach (string f in forced) Apply(lines, f, true);
+            File.WriteAllLines(pf, lines.ToArray(), new UTF8Encoding(false));
+        }
+
+        static void Apply(List<string> lines, string kv, bool overwrite)
+        {
+            int eq = kv == null ? -1 : kv.IndexOf('=');
+            if (eq <= 0) return;
+            string k = kv.Substring(0, eq), v = kv.Substring(eq + 1);
+            Regex rx = new Regex("^" + Regex.Escape(k) + "=", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            bool found = false;
+            for (int i = 0; i < lines.Count; i++)
+                if (rx.IsMatch(lines[i])) { found = true; if (overwrite) lines[i] = k + "=" + v; }
+            if (!found) lines.Add(k + "=" + v);
         }
 
         static string Q(string v) { return "\"" + (v ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }

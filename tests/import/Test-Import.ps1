@@ -98,6 +98,46 @@ try {
     New-Zip "$work\none.zip" $none
     $msg = $null; try { [void][SyHost.PackImport]::Convert("$work\none.zip", "$work\none.mrpack") } catch { $msg = $_.Exception.InnerException.Message; if (-not $msg) { $msg = $_.Exception.Message } }
     Check 'mods yok: anlaşılır hata' ($msg -like '*mods*') $msg
+
+    # ---------- 7) Çalışan sunucu klasörü: çöp atlanır, dünya kayıtlı dünya olur, yükleyici dosyaları gelmez ----------
+    $live = Join-Path $work 'live'
+    New-Item -ItemType Directory "$live\mods", "$live\config", "$live\yedekler", "$live\.syhost", "$live\libraries\net\neoforged\neoforge\21.1.100", "$live\libraries\net\minecraft\server\1.21.1", "$live\cache", "$live\logs", "$live\Create\region" -Force | Out-Null
+    New-Jar "$live\mods\d.jar" @{ 'META-INF/neoforge.mods.toml' = 'x' }
+    'x' | Set-Content "$live\libraries\net\neoforged\neoforge\21.1.100\neoforge-21.1.100.jar"
+    'x' | Set-Content "$live\libraries\net\minecraft\server\1.21.1\server-1.21.1.jar"
+    'zip' | Set-Content "$live\yedekler\world-1.zip"; 'x' | Set-Content "$live\.syhost\paket.txt"; 'x' | Set-Content "$live\cache\c.bin"; 'x' | Set-Content "$live\logs\latest.log"
+    'x' | Set-Content "$live\user_jvm_args.txt"; 'x' | Set-Content "$live\run.bat"; 'x' | Set-Content "$live\neoforge-installer.jar"; 'x' | Set-Content "$live\eula.txt"
+    'x = 1' | Set-Content "$live\config\x.toml"
+    "online-mode=false`nlevel-name=Create`nmotd=Benim`nmax-players=7" | Set-Content "$live\server.properties"
+    'dat' | Set-Content "$live\Create\level.dat"; 'r' | Set-Content "$live\Create\region\r.0.0.mca"; 'lock' | Set-Content "$live\Create\session.lock"
+    $r = [SyHost.PackImport]::Convert($live, "$work\live.mrpack")
+    $ix = Read-Index "$work\live.mrpack"
+    $bad = @($ix.Names | Where-Object { $_ -match '^overrides/(yedekler|\.syhost|libraries|cache|logs)/|user_jvm_args|run\.bat|installer\.jar|eula\.txt|session\.lock' })
+    Check 'Klasör: yedekler, .syhost, libraries, cache, logs, başlatma dosyaları, session.lock paketlenmedi' ($bad.Count -eq 0) ($bad -join ', ')
+    Check 'Klasör: config ve server.properties geldi' (($ix.Names -contains 'overrides/config/x.toml') -and ($ix.Names -contains 'overrides/server.properties'))
+    Check 'Klasör: dünya (level-name=Create) kayıtlı dünya oldu' (($ix.Names -contains 'overrides/saves/Create/level.dat') -and ($ix.Names -contains 'overrides/saves/Create/region/r.0.0.mca') -and -not ($ix.Names -match '^overrides/Create/'))
+    Check 'Klasör: sürüm libraries yolundan' ($r.Mc -eq '1.21.1' -and $r.LoaderVer -eq '21.1.100')
+
+    # ---------- 8) server.properties yazımı: içe aktarılan sunucunun ayarları ezilmez ----------
+    $pf = Join-Path $work 'props.properties'
+    $def = [string[]]@('motd=SyHost', 'level-name=world', 'max-players=5', 'online-mode=true', 'difficulty=normal')
+    "online-mode=false`nlevel-name=Create`nmotd=Benim`nmax-players=7" | Set-Content $pf
+    [SyHost.PackImport]::WriteServerProperties($pf, $def, [string[]]@('level-name=world', 'difficulty=hard'), $true)
+    $t = Get-Content $pf -Raw
+    Check 'içe aktarılan: çevrimdışı mod, MOTD, oyuncu sayısı korundu' (($t -match 'online-mode=false') -and ($t -match 'motd=Benim') -and ($t -match 'max-players=7')) $t
+    Check 'içe aktarılan: level-name ve yeni dünya ayarı zorlandı, eksik anahtar dolduruldu' (($t -match 'level-name=world') -and ($t -match 'difficulty=hard')) $t
+    "online-mode=false`nmotd=Eski" | Set-Content $pf
+    [SyHost.PackImport]::WriteServerProperties($pf, $def, [string[]]@(), $false)
+    $t = Get-Content $pf -Raw
+    Check 'normal kurulum: varsayılanlar eskisi gibi ezer' (($t -match 'online-mode=true') -and ($t -match 'motd=SyHost')) $t
+
+    # ---------- 9) Hata sınıflandırıcı: gerçek günlüklerde gördüğümüz satırlar ----------
+    function Ex([string]$kind, [string]$msg) { $h = [SyHost.LogDoctor]::Explain($kind, $msg); if ($h) { $h.Title } else { '' } }
+    Check 'loot table okuma hatası yanlış etiketlenmez' ((Ex 'error' "Couldn't parse element ResourceKey[minecraft:root / minecraft:loot_table]:railways:blocks/track_tfc_acacia - Unknown registry key in ResourceKey[minecraft:root / minecraft:block]:tfc:wood") -eq '')
+    Check 'invalid dist DEDICATED_SERVER bilinir' ((Ex 'error' 'Attempted to load class net/minecraft/client/multiplayer/ClientLevel for invalid dist DEDICATED_SERVER') -like '*oyuncu kodunu*')
+    Check 'OutOfMemoryError bilinir' ((Ex 'error' 'java.lang.OutOfMemoryError: Java heap space') -eq 'RAM yetmedi')
+    Check 'Can''t keep up bilinir' ((Ex 'warn' "Can't keep up! Is the server overloaded? Running 2461ms behind") -like 'Sunucu yetişemiyor*')
+    Check 'sıradan uyarı etiketlenmez' ((Ex 'warn' 'Detected quark:toretoise that was registered with CREATURE mob category') -eq '')
 }
 finally {
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

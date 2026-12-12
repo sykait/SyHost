@@ -964,7 +964,7 @@ function Read-Pack([string]$path) {
             # Name hep metin: adı olmayan pakette sihirbaz Enter'da çökmesin (C#: Name ?? "")
             [pscustomobject]@{
                 Path = $path; Name = [string]$idx.name; Version = $idx.versionId; Mc = $deps.minecraft; Loader = $loader; LoaderVer = $lv
-                Java = (Get-JavaMajor $deps.minecraft); Mods = $modCount; ClientOnly = $clientCount
+                Java = (Get-JavaMajor $deps.minecraft); Mods = $modCount; ClientOnly = $clientCount; Imported = ($null -ne $idx.syhost)
                 # Get-Item [ ] karakterlerini joker sayar ('Paket [1.21].mrpack' okunamazdı): .NET ile oku
                 Saves = $saves; SizeMb = [Math]::Round((New-Object IO.FileInfo $path).Length / 1MB)
             }
@@ -1013,7 +1013,7 @@ function Start-Wizard {
 }
 
 # ---------- Kaynak seçimi (C#: App.Import.cs) ----------
-$SourceCount = 3
+$SourceCount = 4
 $ImportTmpDir = Join-Path $Data 'tmp'
 # Eski içe aktarma dosyalarını sil (yarım kalmış kurulumlardan): bir saatten eski olanlar
 function Clean-ImportTemp {
@@ -1035,7 +1035,33 @@ function Render-Source([int]$W, [int]$H) {
     $rows.Add('')
     $rows.Add('  ' + $Bo + $c.brass + (L 'YENİ SUNUCU KURULUMU') + $R)
     $rows.Add('')
-    if ($wz.Step -eq 'hazirla') {
+    if ($wz.Step -eq 'ara') {
+        $rows.Add((Rule (L "MODRINTH'TE ARA") $W))
+        $rows.Add('')
+        $rows.Add('  ' + $c.soft + (L 'Paket adını yaz:') + $R)
+        $rows.Add('  ' + $c.brass + $Bo + '❯ ' + $R + $Bo + $c.text + $wz.Name + $R + $c.brass + '▌' + $R)
+        if ($wz.Note) { $rows.Add(''); foreach ($l in (WordWrap $wz.Note ($W - 6))) { $rows.Add('  ' + $c.yellow + $l + $R) } }
+        $rows.Add('')
+        $rows.Add('  ' + (Key 'Enter' (L 'ara')) + (Key 'Esc' (L 'geri')))
+    } elseif ($wz.Step -in 'arayor', 'indir') {
+        $dl = ($wz.Step -eq 'indir')
+        $rows.Add((Rule $(if ($dl) { L 'PAKET İNDİRİLİYOR' } else { L 'ARANIYOR' }) $W))
+        $rows.Add('')
+        $rows.Add('   ' + $c.brass + (Pulse) + $R + ' ' + (Shimmer ($(if ($dl) { L '{0} indiriliyor' $(if ($wz.Info) { $wz.Info.Name } else { $wz.Name }) } else { L "Modrinth'te aranıyor" }) + '…') @(110, 110, 120) @(255, 60, 70)))
+    } elseif ($wz.Step -eq 'sonuc') {
+        $rows.Add((Rule (L 'SONUÇLAR') $W ($c.dim + ' ' + $wz.Name + ' ' + $R)))
+        $rows.Add('')
+        for ($i = 0; $i -lt $wz.Hits.Count; $i++) {
+            $sel = ($i -eq $wz.WorldSel)
+            $hit = $wz.Hits[$i]
+            $rows.Add('   ' + $(if ($sel) { $c.brass + $Bo + '❯ ' + $c.text } else { '  ' + $c.soft }) + $hit.Title + $R + $c.dim + '   ' + (L '{0} indirme' (Format-Count $hit.Downloads)) + $R)
+            $rows.Add('       ' + $c.dim + ([string]$hit.Description).Replace("`n", ' ') + $R)
+        }
+        if ($wz.Hits.Count -eq 0) { $rows.Add('   ' + $c.dim + (L 'Bu aramada paket çıkmadı.') + $R) }
+        if ($wz.Note) { $rows.Add(''); foreach ($l in (WordWrap $wz.Note ($W - 6))) { $rows.Add('  ' + $c.yellow + $l + $R) } }
+        $rows.Add('')
+        $rows.Add('  ' + (Key '↑↓' (L 'seç')) + (Key 'Enter' (L 'indir ve kur')) + (Key 'Esc' (L 'yeni arama')))
+    } elseif ($wz.Step -eq 'hazirla') {
         $rows.Add((Rule (L 'PAKET HAZIRLANIYOR') $W))
         $rows.Add('')
         $rows.Add('   ' + $c.brass + (Pulse) + $R + ' ' + (Shimmer ((L 'Dosyalar okunuyor ve modlar ayıklanıyor') + '…') @(110, 110, 120) @(255, 60, 70)))
@@ -1044,8 +1070,8 @@ function Render-Source([int]$W, [int]$H) {
     } else {
         $rows.Add((Rule (L 'SUNUCUYU NEYLE KURALIM?') $W))
         $rows.Add('')
-        $t = @((L 'Modrinth paketi (.mrpack)'), (L 'CurseForge, Prism ya da başka bir paket (.zip)'), (L 'Hazır sunucu klasörü'))
-        $d = @((L "Modrinth'ten indirdiğin paket dosyası"), (L 'Modlarıyla birlikte dışa aktarılmış paket'), (L 'İçinde mods klasörü olan klasör: kendi sunucun ya da sunucu paketi'))
+        $t = @((L 'Modrinth paketi (.mrpack)'), (L 'CurseForge, Prism ya da başka bir paket (.zip)'), (L 'Hazır sunucu klasörü'), (L "Modrinth'te ara"))
+        $d = @((L "Modrinth'ten indirdiğin paket dosyası"), (L 'Modlarıyla birlikte dışa aktarılmış paket'), (L 'İçinde mods klasörü olan klasör: kendi sunucun ya da sunucu paketi'), (L 'Paketi uygulamadan arayıp seç, SyHost indirir'))
         for ($i = 0; $i -lt $SourceCount; $i++) {
             $sel = ($i -eq $wz.WorldSel)
             $rows.Add('   ' + $(if ($sel) { $c.brass + $Bo + '❯ ' + $c.text } else { '  ' + $c.soft }) + $t[$i] + $R)
@@ -1062,7 +1088,26 @@ function Render-Source([int]$W, [int]$H) {
 }
 function Handle-SourceKey([ConsoleKeyInfo]$k) {
     $w = $Wiz
-    if ($w.Step -eq 'hazirla') { return }   # paket hazırlanırken tuşlar beklenir
+    if ($w.Step -in 'hazirla', 'arayor', 'indir') { return }   # iş sürerken tuşlar beklenir
+    if ($w.Step -eq 'ara') {
+        switch ($k.Key) {
+            'Enter' { if ($w.Name.Trim()) { Start-Search $w.Name.Trim() } else { $w.Note = (L 'Aranacak bir şey yaz.') }; return }
+            'Escape' { $w.Step = 'kaynak'; $w.Note = $null; $w.WorldSel = 3; return }
+            'Backspace' { if ($w.Name.Length) { $w.Name = $w.Name.Substring(0, $w.Name.Length - 1) }; return }
+        }
+        if ($k.KeyChar -and [int]$k.KeyChar -ge 32 -and $w.Name.Length -lt 60) { $w.Name += $k.KeyChar }
+        return
+    }
+    if ($w.Step -eq 'sonuc') {
+        $n = [Math]::Max(1, $w.Hits.Count)
+        switch ($k.Key) {
+            'UpArrow' { $w.WorldSel = ($w.WorldSel + $n - 1) % $n; $w.Note = $null; return }
+            'DownArrow' { $w.WorldSel = ($w.WorldSel + 1) % $n; $w.Note = $null; return }
+            'Enter' { if ($w.Hits.Count -gt 0) { Start-PackDownload $w.Hits[[Math]::Min($w.WorldSel, $w.Hits.Count - 1)] }; return }
+            'Escape' { $w.Step = 'ara'; $w.Note = $null; return }
+        }
+        return
+    }
     switch ($k.Key) {
         'UpArrow' { $w.WorldSel = ($w.WorldSel + $SourceCount - 1) % $SourceCount; $w.Note = $null }
         'DownArrow' { $w.WorldSel = ($w.WorldSel + 1) % $SourceCount; $w.Note = $null }
@@ -1072,6 +1117,7 @@ function Handle-SourceKey([ConsoleKeyInfo]$k) {
 }
 function Pick-Source([int]$i) {
     $w = $Wiz
+    if ($i -eq 3) { $w.Step = 'ara'; $w.Name = ''; $w.Note = $null; return }
     if ($TestFrame) { $w.Note = (L 'Dosya seçilmedi.'); return }   # test modunda pencere açılmaz
     if ($i -eq 0) { $path = [SyHost.Native]::PickFile((L 'Kurulacak modpack dosyasını seç (.mrpack)'), (L 'Modrinth paketi (*.mrpack)|*.mrpack')) }
     elseif ($i -eq 1) { $path = [SyHost.Native]::PickFile((L 'Kurulacak paketi seç (.zip)'), (L 'Paket (*.zip)|*.zip')) }
@@ -1096,29 +1142,57 @@ function Start-Prepare([string]$src) {
     try { [void][IO.Directory]::CreateDirectory($ImportTmpDir) } catch {}
     $w.Target = $dst; $w.Note = $null; $w.StartedAt = Get-Date; $w.Step = 'hazirla'
     $ps = [powershell]::Create()
-    [void]$ps.AddScript({
-        param($s, $d)
-        try { [void][SyHost.PackImport]::Convert($s, $d); return , @($null, $null) }
-        catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; if ($e -is [SyHost.PackError]) { return , @($e.Key, $e.Arg) } else { return , @($e.Message, $null) } }
-    }).AddArgument($src).AddArgument($dst)
+    [void]$ps.AddCommand((Join-Path $SrcDir 'SourceJob.ps1')).AddParameter('mode', 'prepare').AddParameter('a', $src).AddParameter('b', $dst)
     $w.PS = $ps; $w.Handle = $ps.BeginInvoke()
 }
-# Her karede: hazırlık bittiyse sonucu işle
+# Her karede: hazırlık, arama ya da indirme bittiyse sonucu işle
 function Poll-Prepare {
     $w = $Wiz
-    if (-not $w -or $w.Step -ne 'hazirla' -or -not $w.Handle -or -not $w.Handle.IsCompleted) { return }
+    if (-not $w -or $w.Step -notin 'hazirla', 'arayor', 'indir' -or -not $w.Handle -or -not $w.Handle.IsCompleted) { return }
     $res = $null
-    try { $res = $w.PS.EndInvoke($w.Handle) } catch { $res = @(, @($_.Exception.Message, $null)) }
-    $tmp = [string]$w.Target
+    try { $res = $w.PS.EndInvoke($w.Handle) } catch { $res = @(, @($_.Exception.Message, $null, $null)) }
+    $tmp = [string]$w.Target; $step = $w.Step
     $w.PS.Dispose(); $w.PS = $null; $w.Handle = $null; $w.Target = $null
-    $pair = if ($res -and $res.Count) { $res[0] } else { @('?', $null) }
+    $pair = if ($res -and $res.Count) { $res[0] } else { @('?', $null, $null) }
     $key = $pair[0]; $arg = $pair[1]
-    if ($key) {
-        $w.Step = 'kaynak'; $w.Note = $(if ($null -ne $arg) { L $key $arg } else { L $key })
-        try { [IO.File]::Delete($tmp) } catch {}
+    $msg = if ($key) { $(if ($null -ne $arg) { L $key $arg } else { L $key }) } else { $null }
+    if ($step -eq 'arayor') {
+        if ($msg) { $w.Step = 'ara'; $w.Note = $msg; return }
+        $w.Hits = New-Object System.Collections.Generic.List[object]
+        foreach ($h in $pair[2]) { $w.Hits.Add($h) }
+        $w.Step = 'sonuc'; $w.WorldSel = 0; $w.Note = $null; return
+    }
+    if ($msg) {
+        $w.Step = $(if ($step -eq 'indir') { 'sonuc' } else { 'kaynak' }); $w.Note = $msg
+        if ($tmp) { try { [IO.File]::Delete($tmp) } catch {} }
         return
     }
     Open-Pack $tmp $tmp
+}
+# 1560000 -> "1.6M", 847000 -> "847K" (dile bağlı değil) — C#: FormatCount
+function Format-Count($n) {
+    $n = [long]$n; $inv = [Globalization.CultureInfo]::InvariantCulture
+    if ($n -ge 1000000) { return ($n / 1000000.0).ToString('0.#', $inv) + 'M' }
+    if ($n -ge 1000) { return ($n / 1000.0).ToString('0', $inv) + 'K' }
+    $n.ToString($inv)
+}
+# Modrinth'te modpack ara (arka planda)
+function Start-Search([string]$query) {
+    $w = $Wiz
+    $w.Note = $null; $w.Step = 'arayor'; $w.StartedAt = Get-Date; $w.Hits = New-Object System.Collections.Generic.List[object]
+    $ps = [powershell]::Create()
+    [void]$ps.AddCommand((Join-Path $SrcDir 'SourceJob.ps1')).AddParameter('mode', 'search').AddParameter('a', $query)
+    $w.PS = $ps; $w.Handle = $ps.BeginInvoke()
+}
+# Seçilen paketin son sürümünü indir; bitince kurulum sihirbazı açılır
+function Start-PackDownload($hit) {
+    $w = $Wiz
+    $dst = Join-Path $ImportTmpDir ('import-' + [Guid]::NewGuid().ToString('N') + '.mrpack')
+    try { [void][IO.Directory]::CreateDirectory($ImportTmpDir) } catch {}
+    $w.Target = $dst; $w.Note = $null; $w.Step = 'indir'; $w.StartedAt = Get-Date; $w.Info = [pscustomobject]@{ Name = [string]$hit.Title }
+    $ps = [powershell]::Create()
+    [void]$ps.AddCommand((Join-Path $SrcDir 'SourceJob.ps1')).AddParameter('mode', 'download').AddParameter('a', [string]$hit.Slug).AddParameter('b', $dst)
+    $w.PS = $ps; $w.Handle = $ps.BeginInvoke()
 }
 function Wizard-WorldOptions {
     $opts = @()
@@ -1156,7 +1230,7 @@ function Begin-Install {
     Start-InstallJob $w $w.Info $w.Target $worldName $sync $worldOpts
 }
 function Check-Install {
-    if ($Wiz -and $Wiz.Step -eq 'hazirla') { Poll-Prepare; return }
+    if ($Wiz -and $Wiz.Step -in 'hazirla', 'arayor', 'indir') { Poll-Prepare; return }
     if ($Wiz -and $Wiz.Mode -eq 'guncelle' -and $Wiz.Step -in 'ukontrol', 'uindir') { Poll-Update; return }
     if (-not $Wiz -or $Wiz.Step -ne 'kurulum') { return }
     if ($null -eq $Wiz.Post) {
@@ -1868,7 +1942,7 @@ function Handle-HomeKey([ConsoleKeyInfo]$k, [bool]$ctrl) {
 function Handle-WizardKey([ConsoleKeyInfo]$k, [bool]$ctrl) {
     $w = $Wiz
     if ($w.Mode -eq 'guncelle' -and $w.Step -in 'ukontrol', 'uonay', 'uindir') { Handle-UpdateKey $k; return }
-    if ($w.Step -in 'kaynak', 'hazirla') { Handle-SourceKey $k; return }
+    if ($w.Step -in 'kaynak', 'hazirla', 'ara', 'arayor', 'sonuc', 'indir') { Handle-SourceKey $k; return }
     switch ($w.Step) {
         'isim' {
             switch ($k.Key) {
@@ -2267,7 +2341,7 @@ function Render-Wizard([int]$W, [int]$H) {
     $rows = New-Object System.Collections.Generic.List[string]
     $wz = $Wiz
     if ($wz -and $wz.Mode -eq 'guncelle') { $ur = Render-Update $W $H; return , $ur }
-    if ($wz -and $wz.Step -in 'kaynak', 'hazirla') { $sr = Render-Source $W $H; return , $sr }
+    if ($wz -and $wz.Step -in 'kaynak', 'hazirla', 'ara', 'arayor', 'sonuc', 'indir') { $sr = Render-Source $W $H; return , $sr }
     $inf = $wz.Info
     $rows.Add('')
     $rows.Add('  ' + $Bo + $c.brass + (L 'YENİ SUNUCU KURULUMU') + $R + $c.dim + "   $($inf.Name) $($inf.Version)" + $R)
@@ -2369,7 +2443,7 @@ function Render-Wizard([int]$W, [int]$H) {
 function New-WizState([string]$step, $info, [string]$name, [int]$worldSel) {
     [pscustomobject]@{
         Step = $step; Mode = 'kur'; Info = $info; Name = $name; WorldSel = $worldSel; Sync = $null; PS = $null; Handle = $null; Target = $null; StartedAt = $null
-        WorldSrc = $null; Shaders = (New-Object System.Collections.Generic.List[string]); Resources = (New-Object System.Collections.Generic.List[string]); World = (New-Object SyHost.WorldOpts); TempPack = $null
+        WorldSrc = $null; Shaders = (New-Object System.Collections.Generic.List[string]); Resources = (New-Object System.Collections.Generic.List[string]); World = (New-Object SyHost.WorldOpts); TempPack = $null; Hits = (New-Object System.Collections.Generic.List[object])
         Post = $null; PostBase = 0; Note = $null; Server = $null; Check = $null; Dl = $null; CheckRes = $null
         OldVer = $null; NewVer = $null; DlPath = $null; Staging = $null; Report = $null
     }
@@ -2442,7 +2516,7 @@ function Get-PostArgs($w) {
 function Start-InstallJob($w, $info, [string]$target, [string]$worldName, $sync, [string]$worldOpts = '') {
     $tt = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
     foreach ($k in $InstallTextKeys) { $tt[$k] = L $k }
-    $inf = @{ Path = [string]$info.Path; Mc = [string]$info.Mc; Loader = [string]$info.Loader; LoaderVer = [string]$info.LoaderVer }
+    $inf = @{ Path = [string]$info.Path; Mc = [string]$info.Mc; Loader = [string]$info.Loader; LoaderVer = [string]$info.LoaderVer; Imported = [bool]$info.Imported }
     $ps = [powershell]::Create()
     [void]$ps.AddCommand((Join-Path $SrcDir 'InstallJob.ps1')).AddParameter('sync', $sync).AddParameter('info', $inf).AddParameter('target', $target).AddParameter('worldName', $worldName).AddParameter('voiceHost', $(if ($Cfg.playitKullan) { $Cfg.sesAdresi } else { '' })).AddParameter('maxPlayers', $MaxPlayers).AddParameter('motd', "$($w.Name) | SyHost").AddParameter('dataDir', $Data).AddParameter('tt', $tt).AddParameter('worldOpts', $worldOpts)
     $w.Sync = $sync; $w.PS = $ps; $w.Handle = $ps.BeginInvoke(); $w.StartedAt = Get-Date
@@ -3351,6 +3425,7 @@ if ($TestFrame) {
                 }
                 $Wiz = New-WizState ([string]$TestWz.step) $TestInfo ([string]$TestWz.name) ([int]$TestWz.worldSel)
                 if (Test-ScnHas $TestWz 'worldSrc') { $Wiz.WorldSrc = [string]$TestWz.worldSrc }
+                if (Test-ScnHas $TestWz 'hits') { foreach ($TestHit in $TestWz.hits) { $Wiz.Hits.Add([pscustomobject]@{ Slug = [string]$TestHit.Slug; Title = [string]$TestHit.Title; Description = [string]$TestHit.Description; Downloads = [long]$TestHit.Downloads }) } }
                 if (Test-ScnHas $TestWz 'world') {
                     $TestWo = $TestWz.world
                     if (Test-ScnHas $TestWo 'seed') { $Wiz.World.Seed = [string]$TestWo.seed }

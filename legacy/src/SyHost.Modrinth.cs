@@ -171,7 +171,8 @@ namespace SyHost
 
     public static class ModOptimizer
     {
-        public const string Log = "optimize.txt";   // .syhost\optimize.txt: kurulan dosyalar (geri almak için)
+        public const string Log = "optimize.txt";   // .syhost\optimize.txt: yapılanlar (geri almak için). "ad\tproje\tsürüm" = eklenen mod, "-\tad" = devre dışı bırakılan oyuncu modu
+        public const string Disabled = "devre-disi";   // .syhost\devre-disi: sunucuda gerekmeyen oyuncu modları buraya TAŞINIR (silinmez)
 
         // RAM ve hız modları: ad parçası (zaten kuruluysa atlanır), Modrinth projesi, hangi yükleyicilerde, neye yarar (Türkçe anahtar)
         sealed class Cand { public string Slug, Title, Why, Has; public string[] Loaders; }
@@ -221,6 +222,13 @@ namespace SyHost
             if (!Directory.Exists(mods)) throw new PackError("Sunucuda mods klasörü yok.", null);
             List<string> wantedLines = new List<string>();
             int found = 0;
+            // Sunucuda hiç gerekmeyen oyuncu modları (aynı dedektör içe aktarmada da kullanılır): listele, kur'da devre dışı bırak
+            List<string> clientJars = FindClientOnly(mods, serverDir);
+            if (clientJars.Count > 0)
+            {
+                if (!install) job.Say("warn", "Sunucuda gerekmeyen oyuncu modları var ({0}): {1}", clientJars.Count.ToString(CultureInfo.InvariantCulture), string.Join(", ", clientJars.ToArray()));
+                else { Backup(serverDir, mods); DisableAll(job, serverDir, mods, clientJars); found++; }
+            }
             foreach (Cand c in Cands)
             {
                 if (Array.IndexOf(c.Loaders, loader) < 0) continue;
@@ -233,6 +241,7 @@ namespace SyHost
                     job.Say("panel", "{0} {1}: {2}", c.Title, f.Version, c.Why);
                     continue;
                 }
+                if (wantedLines.Count == 0 && clientJars.Count == 0) Backup(serverDir, mods);
                 job.Say("panel", "{0} {1} indiriliyor...", c.Title, f.Version);
                 string dest = Path.Combine(mods, f.FileName);
                 Modrinth.Download(f, dest);
@@ -242,24 +251,85 @@ namespace SyHost
                 job.Say("ok", "{0} kuruldu.", c.Title);
             }
             if (found == 0) job.Say("ok", "Eklenecek bir şey yok: önerilen modların hepsi zaten kurulu ya da bu sürüm için yok.");
-            else if (install) job.Say("ok", "{0} mod eklendi. Sunucuyu yeniden başlat. Sorun olursa: 'optimize geri'", wantedLines.Count.ToString(CultureInfo.InvariantCulture));
+            else if (install) job.Say("ok", "Bitti ({0} mod eklendi). Sunucuyu yeniden başlat. Sorun olursa: 'optimize geri'", wantedLines.Count.ToString(CultureInfo.InvariantCulture));
             else job.Say("panel", "Kurmak için sunucu kapalıyken: optimize kur  ·  geri almak için: optimize geri");
+        }
+
+        // Bir sonraki geri alma için dosya adlarını yedekle: yedekler\optimize-<tarih>.txt (mod klasörünün o anki listesi)
+        static void Backup(string serverDir, string mods)
+        {
+            try
+            {
+                string dir = Path.Combine(serverDir, "yedekler");
+                Directory.CreateDirectory(dir);
+                List<string> names = new List<string>();
+                foreach (string f in Directory.GetFiles(mods, "*.jar")) names.Add(Path.GetFileName(f));
+                names.Sort(StringComparer.OrdinalIgnoreCase);
+                File.WriteAllLines(Path.Combine(dir, "optimize-" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture) + ".txt"), names.ToArray(), new UTF8Encoding(false));
+            }
+            catch { }
+        }
+
+        /// <summary>mods klasöründe oyuncu tarafına ait olduğu anlaşılan jar'lar (daha önce devre dışı bırakılanlar hariç).</summary>
+        public static List<string> FindClientOnly(string mods, string serverDir)
+        {
+            List<string> r = new List<string>();
+            foreach (string f in Directory.GetFiles(mods, "*.jar"))
+            {
+                try { if (PackImport.IsClientOnlyJar(Path.GetFileName(f), File.ReadAllBytes(f))) r.Add(Path.GetFileName(f)); } catch { }
+            }
+            r.Sort(StringComparer.OrdinalIgnoreCase);
+            return r;
+        }
+
+        static void DisableAll(OptJob job, string serverDir, string mods, List<string> names)
+        {
+            string off = Path.Combine(StateDir(serverDir), Disabled);
+            Directory.CreateDirectory(off);
+            int n = 0;
+            foreach (string name in names)
+            {
+                string from = Path.Combine(mods, name), to = Path.Combine(off, name);
+                try
+                {
+                    if (File.Exists(to)) File.Delete(to);
+                    File.Move(from, to);
+                    File.AppendAllText(Path.Combine(StateDir(serverDir), Log), "-\t" + name + "\r\n", new UTF8Encoding(false));
+                    n++;
+                }
+                catch { }
+            }
+            job.Say("ok", "{0} oyuncu modu devre dışı bırakıldı (silinmedi: .syhost\\devre-disi).", n.ToString(CultureInfo.InvariantCulture));
         }
 
         static void Revert(OptJob job, string serverDir)
         {
             string log = Path.Combine(StateDir(serverDir), Log);
             if (!File.Exists(log)) { job.Say("warn", "Geri alınacak bir optimizasyon yok."); return; }
-            int n = 0;
+            int n = 0, back = 0;
             foreach (string line in File.ReadAllLines(log))
             {
-                string name = line.Split('\t')[0].Trim();
+                string[] parts = line.Split('\t');
+                bool moved = parts[0].Trim() == "-";
+                string name = (moved ? (parts.Length > 1 ? parts[1] : "") : parts[0]).Trim();
                 if (name.Length == 0 || name.IndexOf("..", StringComparison.Ordinal) >= 0 || name.IndexOfAny(new char[] { '\\', '/' }) >= 0) continue;
-                string p = Path.Combine(serverDir, "mods", name);
-                try { if (File.Exists(p)) { File.Delete(p); n++; } } catch { }
+                try
+                {
+                    if (moved)
+                    {
+                        string off = Path.Combine(StateDir(serverDir), Disabled, name), to = Path.Combine(serverDir, "mods", name);
+                        if (File.Exists(off) && !File.Exists(to)) { File.Move(off, to); back++; }
+                    }
+                    else
+                    {
+                        string p = Path.Combine(serverDir, "mods", name);
+                        if (File.Exists(p)) { File.Delete(p); n++; }
+                    }
+                }
+                catch { }
             }
             try { File.Delete(log); } catch { }
-            job.Say("ok", "{0} mod kaldırıldı. Sunucuyu yeniden başlat.", n.ToString(CultureInfo.InvariantCulture));
+            job.Say("ok", "{0} mod kaldırıldı, {1} oyuncu modu geri konuldu. Sunucuyu yeniden başlat.", n.ToString(CultureInfo.InvariantCulture), back.ToString(CultureInfo.InvariantCulture));
         }
     }
 }

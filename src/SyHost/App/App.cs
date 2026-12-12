@@ -524,6 +524,7 @@ sealed partial class App
             foreach (var sv in i.GetProperty("Saves").EnumerateArray()) info.Saves.Add(sv.GetString());
             Wiz = new WizardState { Step = wz.GetProperty("step").GetString(), Info = info, Name = wz.GetProperty("name").GetString(), WorldSel = wz.GetProperty("worldSel").GetInt32() };
             if (Has(wz, "worldSrc", out v)) Wiz.WorldSrc = v.GetString();
+            if (Has(wz, "hits", out v)) foreach (var hit in v.EnumerateArray()) Wiz.Hits.Add(new ModrinthHit { Slug = hit.GetProperty("Slug").GetString(), Title = hit.GetProperty("Title").GetString(), Description = hit.GetProperty("Description").GetString(), Downloads = hit.GetProperty("Downloads").GetInt64() });
             if (Has(wz, "world", out var wo))
             {
                 if (Has(wo, "seed", out v)) Wiz.World.Seed = v.GetString();

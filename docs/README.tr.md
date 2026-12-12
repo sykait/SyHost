@@ -44,6 +44,14 @@ arkadaşların internetten bağlansın, yedeklerin kendiliğinden alınsın. Hep
 - **Güvenli kapatma:** F10 → Enter oyunculara haber verir, dünyayı kaydeder, sunucuyu kapatır. Sunucu açıkken pencere
   kapansa bile sunucu kaydı bitirip öyle kapanır. Ondan sonra arkada hiçbir şey çalışmaz.
 - **Küçük mod** ekranın köşesinde (F4 ya da Ctrl+Alt+K), **gizle / göster** her yerden (Ctrl+Alt+G), saatin yanında simge.
+  Orada da komut yazabilirsin (üç öneri çıkar); uyarı ve hatalar kesilmeden görünür, üst şeritte sayaç (`▲2 ◆1`) vardır.
+- **Konsol süzgeçleri:** Genel · Uyarılar · Hatalar (Ctrl+1/2/3, F8). Bilinen sorunlar sade cümle ve "ne yapmalı"
+  ipucuyla görünür; **Ctrl+E** son uyarı ya da hatanın tüm ayrıntısını açar.
+- **Daha hafif sunucu:** sunucu ayarlarında (F7) **Boşken kapat** ve **Boşta RAM'i geri ver**; RAM yetersizse açılışta
+  uyarı; **`optimize`** komutu FerriteCore, ModernFix ve Lithium'u önerir (`optimize kur` kurar, `optimize geri` kaldırır).
+- **Daha çok kaynak:** Modrinth `.mrpack` dosyasının yanında Modrinth'te uygulamadan arama, **modlarıyla dışa aktarılmış
+  CurseForge/Prism `.zip`** ve **hazır sunucu klasörü** (SyHost CurseForge'dan mod indirmez). Yeni dünyada tohum, tür,
+  zorluk, oyun modu ve hardcore ayarlanır; profilde dünya kuralları (üreme, komut blokları, uçma, Nether, yapılar) vardır.
 - **Ayarlar ekranı** (F9) ve uygulamanın içinden **kaldırma**.
 - **Üç dil:** English, Türkçe, 日本語.
 

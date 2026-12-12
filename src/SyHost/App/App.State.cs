@@ -248,6 +248,7 @@ sealed class PackInfo
 {
     public string Path, Name, Version, Mc, Loader, LoaderVer;
     public int Java, Mods, ClientOnly;
+    public bool Imported;   // başka kaynaktan çevrildi (SyHost.Import.cs): kendi server.properties'ini korur
     public List<string> Saves = new();
     public double SizeMb;
 }
@@ -288,6 +289,7 @@ sealed class WizardState
     public List<string> Shaders = new(), Resources = new();
     public WorldOpts World = new WorldOpts();   // yeni dünya ayarları (tohum, tür, zorluk, mod, hardcore)
     public string TempPack;         // içe aktarmadan üretilen geçici .mrpack (sihirbazdan çıkınca silinir)
+    public List<ModrinthHit> Hits = new List<ModrinthHit>();   // Modrinth arama sonuçları
     public PackJob Post;            // kurulumdan sonraki adımlar (SyHost.Packs.cs)
     public int PostBase;            // Sync.Steps içinde bu adımların başladığı sıra
     public ServerEntry Server;      // güncellenen sunucu
