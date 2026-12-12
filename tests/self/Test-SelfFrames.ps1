@@ -87,6 +87,60 @@ try {
     Check ($t -match 'E plugins') 'ana menü: "E plugins" tuşu görünür'
     $t = Frame @{ 'state.screen' = 'home' } 'en' -Show:$false
     Check ($t -notmatch 'E plugins') 'kare testinde (parity) ana menüde yok'
+    Write-Host "`n--- MCP ekranı" -ForegroundColor Cyan
+    $m = @{ 'state.screen' = 'mcp'; 'state.mcpOn' = $true }
+    $t = Frame $m
+    Check ($t -match 'MCP SERVER') 'başlık'
+    Check ($t -match 'Status\s+● on\s+http://127\.0\.0\.1:13380/mcp') 'durum: açık ve adres'
+    Check ($t -notmatch 'TESTTOKEN') 'token varsayılan olarak gizli'
+    Check ($t -match '\[● Read \d+/\d+\] \[● Write \d+/\d+\] \[● Dangerous 0/\d+\]') 'katman çubuğu: Okuma ve Yazma tamamen açık, Tehlikeli 0 açık'
+    Check ($t -match 'syhost_info\s+● on') 'araç listesi: açık araç'
+    $t = Frame ($m + @{ 'state.mcpTierMask' = 4 })
+    Check ($t -match 'force_stop_server\s+○ off' -and $t -notmatch 'list_servers') 'yalnızca Tehlikeli katman: varsayılan kapalı'
+    $t = Frame ($m + @{ 'state.mcpShowToken' = $true })
+    Check ($t -match 'TESTTOKEN-not-a-real-token') 'T ile token görünür'
+    $t = Frame ($m + @{ 'state.mcpOff' = @('list_servers') })
+    Check ($t -match 'list_servers\s+○ off') 'tek tek kapatılan araç "off"'
+    $t = Frame @{ 'state.screen' = 'mcp' }
+    Check ($t -match 'Status\s+○ off') 'kapalıyken durum: off'
+    $t = Frame $m 'tr'
+    Check ($t -match 'MCP SUNUCUSU' -and $t -match 'Okuma' -and $t -match 'Tehlikeli') 'Türkçe'
+    $t = Frame $m 'ja'
+    Check ($t -match 'MCP サーバー' -and $t -match '読み取り') 'Japonca'
+    $t = Frame @{ 'state.screen' = 'home' }
+    Check ($t -match 'M MCP') 'ana menü: "M MCP" tuşu görünür'
+    Write-Host "`n--- Tuş akışları (senaryodaki tuşlar gerçek tuş işleyicisinden geçer)" -ForegroundColor Cyan
+    $t = Frame ($pl + @{ 'state.keys' = @('Ctrl+D1') })
+    Check ($t -match '\[○ Official 1\]' -and $t -match 'No plugins in this filter') 'Eklentiler: Ctrl+1 Resmî süzgecini kapatır'
+    $t = Frame ($pl + @{ 'state.keys' = @('Tab') })
+    Check ($t -match 'Tag ‹ RAM ›' -and $t -match 'FRS') 'Eklentiler: Tab etiketi RAM yapar, FRS görünür'
+    $t = Frame ($pl + @{ 'state.keys' = @('Tab', 'Tab') })
+    Check ($t -match 'Tag ‹ Mods ›' -and $t -match 'No plugins in this filter') 'Eklentiler: ikinci Tab (Mod): FRS görünmez'
+    $t = Frame ($pl + @{ 'state.keys' = @('a', 'x', 'y') })
+    Check ($t -cmatch 'ADD A COMMUNITY PLUGIN' -and $t -match 'github\.com/xy') 'Eklentiler: A ile depo kutusu açılır, yazılanlar görünür' ($t.Substring(0, [Math]::Min(700, $t.Length)))
+    $t = Frame ($pl + @{ 'state.keys' = @('a', 'x', 'Escape') })
+    Check ($t -cnotmatch 'ADD A COMMUNITY PLUGIN' -and $t -match 'FRS') 'Eklentiler: Esc ekleme kutusunu kapatır'
+    $t = Frame ($pl + @{ 'state.keys' = @('Delete') })
+    Check ($t -cnotmatch 'REMOVE') 'Eklentiler: kurulu olmayanı silme kutusu açılmaz'
+    $mc = @{ 'state.screen' = 'mcp'; 'state.mcpOn' = $true }
+    $t = Frame ($mc + @{ 'state.keys' = @('Spacebar') })
+    Check ($t -match 'syhost_info\s+○ off' -and $t -match '\[● Read 12/13\]') 'MCP: Space seçili aracı kapatır, sayaç 12/13 olur'
+    $t = Frame ($mc + @{ 'state.keys' = @('Ctrl+D3') })
+    Check ($t -match '\[○ Dangerous 0/7\]' -and $t -notmatch 'force_stop_server') 'MCP: Ctrl+3 tehlikeli katmanı listeden gizler'
+    $t = Frame ($mc + @{ 'state.mcpTierMask' = 4; 'state.keys' = @('Spacebar') })
+    Check ($t -match 'force_stop_server\s+● on' -and $t -match 'Dangerous tool turned on: force_stop_server') 'MCP: tehlikeli araç açılınca açık uyarı çıkar'
+    $t = Frame ($mc + @{ 'state.keys' = @('t') })
+    Check ($t -match 'TESTTOKEN-not-a-real-token') 'MCP: T token''ı gösterir'
+    $t = Frame ($mc + @{ 'state.keys' = @('t', 't') })
+    Check ($t -notmatch 'TESTTOKEN') 'MCP: ikinci T gizler'
+    $t = Frame ($mc + @{ 'state.keys' = @('s') })
+    Check ($t -match 'Status\s+○ off') 'MCP: S sunucuyu kapatır (kare testinde gerçek bağlantı noktası açılmaz)'
+    $t = Frame ($mc + @{ 'state.keys' = @('Escape') })
+    Check ($t -match 'SERVERS|sunucu|server' -and $t -notmatch 'MCP SERVER') 'MCP: Esc ana menüye döner'
+    $t = Frame @{ 'state.screen' = 'home'; 'state.keys' = @('e') }
+    Check ($t -match 'PLUGINS') 'Ana menü: E eklentileri açar'
+    $t = Frame @{ 'state.screen' = 'home'; 'state.keys' = @('m') }
+    Check ($t -match 'MCP SERVER') 'Ana menü: M MCP ekranını açar'
     Write-Host "`n--- Güncelleme: ana menü satırı" -ForegroundColor Cyan
     $homeP = @{ 'state.screen' = 'home'; 'state.selfState' = 'hazir'; 'state.selfVer' = '1.3.0' }
     $t = Frame $homeP

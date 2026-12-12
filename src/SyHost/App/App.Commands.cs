@@ -219,6 +219,7 @@ sealed partial class App
             case "uninstall": HandleUninstallKey(k, ctrl); return;
             case "profile": HandleProfileKey(k, ctrl); return;
             case "plugins": HandlePluginKey(k, ctrl); return;
+            case "mcp": HandleMcpKey(k, ctrl); return;
         }
         // --- sunucu ekranı ---
         if (Mode == "closing") return;

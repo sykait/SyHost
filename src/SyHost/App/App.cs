@@ -1,4 +1,4 @@
-// =====================================================================
+﻿// =====================================================================
 //  SyHost - açılış, ana döngü ve test modu
 //  legacy/src/SyHost.ps1: üst kısım (ayarlar, 51-110) ve "Başlangıç" (1769-1904)
 // =====================================================================
@@ -315,6 +315,7 @@ sealed partial class App
                 CheckBackup();
                 PollOptimize();
                 PollSelfUpdate(now);
+                PollMcp();
                 if (Screen == "server")
                 {
                     double autoH = Cfg.otomatikYedekSaat;
@@ -506,6 +507,12 @@ sealed partial class App
         // Modern'e özel kare denetimi (SYHOST_SHOW_SELF=1): güncelleme durumu
         if (Has(st, "selfState", out v)) SelfState = v.GetString();
         if (Has(st, "selfVer", out v)) SelfVer = v.GetString();
+        if (Has(st, "mcpOn", out v) && v.GetBoolean()) { McpToken = "TESTTOKEN-not-a-real-token-0123456789"; McpTestOn = true; }
+        if (Has(st, "mcpTierMask", out v)) McpTierMask = v.GetInt32();
+        if (Has(st, "mcpSel", out v)) McpSel = v.GetInt32();
+        if (Has(st, "mcpShowToken", out v)) McpShowToken = v.GetBoolean();
+        if (Has(st, "mcpOff", out v) && v.ValueKind == JsonValueKind.Array) foreach (var x in v.EnumerateArray()) McpModes[x.GetString()] = false;
+        if (Has(st, "mcpOnTools", out v) && v.ValueKind == JsonValueKind.Array) foreach (var x in v.EnumerateArray()) McpModes[x.GetString()] = true;
         if (Has(st, "plugMask", out v)) PlugMask = v.GetInt32();
         if (Has(st, "plugTag", out v)) PlugTag = v.GetInt32();
         if (Has(st, "plugSel", out v)) PlugSel = v.GetInt32();
