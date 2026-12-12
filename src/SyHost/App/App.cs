@@ -314,6 +314,7 @@ sealed partial class App
                 // Yedek, optimizasyon ve kurulum
                 CheckBackup();
                 PollOptimize();
+                PollSelfUpdate(now);
                 if (Screen == "server")
                 {
                     double autoH = Cfg.otomatikYedekSaat;
@@ -501,6 +502,10 @@ sealed partial class App
         if (Has(st, "winUstte", out v)) Win.ustte = v.GetBoolean();
         if (Has(st, "filterMask", out v)) FilterMask = v.GetInt32();
         if (Has(st, "errSel", out v)) ErrSel = v.GetInt32();
+        // Modern'e özel kare denetimi (SYHOST_SHOW_SELF=1): güncelleme durumu
+        if (Has(st, "selfState", out v)) SelfState = v.GetString();
+        if (Has(st, "selfVer", out v)) SelfVer = v.GetString();
+        if (Has(st, "selfGot", out v)) { SelfGot = v.GetInt64(); SelfTotal = 100; }
         if (Has(st, "log", out v))
             foreach (var e in v.EnumerateArray())
             {

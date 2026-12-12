@@ -9,6 +9,7 @@
 //    SyHost.exe --selftest trust <dosya>...   her dosya için "signed" ya da "unsigned" (Trust.IsSigned; hiçbirini çalıştırmaz)
 //    SyHost.exe --selftest playitfile <dosya> <karma|-> ...   playit indirmesinin denetimi (App.PlayitFileOk)
 //    SyHost.exe --selftest playiturl <adres>...                 hesap bağlama adresi (App.IsPlayitUrl)
+//    SyHost.exe --selftest update <exe kopyası> <şimdiki sürüm> <0|1|p>   güncelleyici: SYHOST_UPDATE_API'deki sahte GitHub'a bakar, indirir, doğrular; 1 ise yer değiştirir, p yalnızca bekleyeni denetler
 //  Kullanıcının gerçek kısayollarına ve verilerine dokunmaz: hepsi verilen klasörlerde çalışır.
 // =====================================================================
 namespace SyHost;
@@ -40,10 +41,29 @@ static class SelfTest
                 case "playiturl":
                     foreach (string u in args.Skip(2)) Console.WriteLine("url|" + u + "|" + (App.IsPlayitUrl(u) ? "ok" : "fail"));
                     return 0;
+                case "update": return TestUpdate(args[2], args[3], args.Length > 4 ? args[4] : "0");
                 default: Console.WriteLine("bilinmeyen test: " + what); return 2;
             }
         }
         catch (Exception e) { Console.WriteLine("HATA: " + e); return 1; }
+    }
+
+    // Her satır "sonuc|ad|değer"; test betiği (tests\update\Test-Updater.ps1) bunları sahte GitHub'ın durumuyla karşılaştırır
+    static int TestUpdate(string exe, string current, string mode)
+    {
+        try
+        {
+            if (mode == "p") { Console.WriteLine("sonuc|bekleyen|" + (Updater.Pending(exe, current) ?? "yok")); return 0; }   // yalnızca bekleyeni denetle
+            UpdateRelease r = Updater.Check(current);
+            Console.WriteLine("sonuc|kontrol|" + (r == null ? "yok" : r.Version));
+            if (r == null) return 0;
+            Updater.Download(r, exe, current);
+            Console.WriteLine("sonuc|indirme|tamam");
+            Console.WriteLine("sonuc|bekleyen|" + (Updater.Pending(exe, current) ?? "yok"));
+            if (mode == "1") Console.WriteLine("sonuc|degistir|" + (Updater.Swap(exe) ? "tamam" : "olmadi"));
+            return 0;
+        }
+        catch (UpdateError e) { Console.WriteLine("sonuc|hata|" + e.Message); return 0; }
     }
 
     static int Check(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "HATA  ") + what); return ok ? 0 : 1; }

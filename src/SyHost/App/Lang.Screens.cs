@@ -660,5 +660,24 @@ static partial class Lang
         Tx("{0} mod kaldırıldı, {1} oyuncu modu geri konuldu. Sunucuyu yeniden başlat.", "{0} mods removed, {1} player-only mods put back. Restart the server.", "{0} 個の MOD を削除し、{1} 個のプレイヤー専用 MOD を戻しました。サーバーを再起動してください。");
         Tx("Beklenmeyen hata: {0}", "Unexpected error: {0}", "予期しないエラー: {0}");
         Tx("İndirilen dosya bozuk (karma tutmadı): {0}", "The downloaded file is corrupt (hash mismatch): {0}", "ダウンロードしたファイルが壊れています (ハッシュ不一致): {0}");
+        // ---------- 1.3: otomatik güncelleme ----------
+        Tx("Güncelleme", "Updates", "アップデート");
+        Tx("SyHost'un yeni sürümlerine GitHub'dan bakılır. Otomatik: indirilir ve bir sonraki açılışta kurulur. Sor: yalnızca haber verir, Enter ile kurarsın. Dosyanın SHA-256 karması doğrulanmazsa hiçbir şey değişmez.", "SyHost checks GitHub for new versions. Automatic: downloads it and installs it the next time you open SyHost. Ask: only tells you, you install with Enter. If the file's SHA-256 does not match, nothing changes.", "SyHost は GitHub で新しいバージョンを確認します。自動: ダウンロードして次回起動時にインストール。確認: 通知のみで、Enter でインストール。ファイルの SHA-256 が一致しない場合は何も変更されません。");
+        Tx("otomatik", "automatic", "自動");
+        Tx("sor", "ask", "確認");
+        Tx("SyHost {0} indirildi · bir sonraki açılışta kurulur", "SyHost {0} downloaded · installs the next time you open it", "SyHost {0} をダウンロードしました · 次回起動時にインストールされます");
+        Tx("  (Ayarlar → Güncelleme)", "  (Settings → Updates)", "  (設定 → アップデート)");
+        Tx("SyHost {0} indiriliyor... %{1}", "Downloading SyHost {0}... {1}%", "SyHost {0} をダウンロード中... {1}%");
+        Tx("SyHost {0} çıktı", "SyHost {0} is out", "SyHost {0} が公開されました");
+        Tx(" · Ayarlar → Güncelleme'den kur", " · install it in Settings → Updates", " · 設定 → アップデートでインストール");
+        Tx("▲ {0} hazır", "▲ {0} ready", "▲ {0} 準備完了");
+        Tx("▲ {0} iniyor", "▲ {0} downloading", "▲ {0} ダウンロード中");
+        Tx("▲ {0} çıktı", "▲ {0} is out", "▲ {0} 公開");
+        Tx("bakılıyor...", "checking...", "確認中...");
+        Tx("güncel", "up to date", "最新");
+        Tx("kontrol edilemedi", "could not check", "確認できませんでした");
+        Tx("Sunucu açıkken ya da kurulum sürerken güncellenmez. Önce sunucuyu kapat.", "SyHost does not update while a server is running or an install is in progress. Stop the server first.", "サーバー実行中やインストール中は更新しません。先にサーバーを停止してください。");
+        Tx("Kontrol edilemedi: {0}", "Could not check: {0}", "確認できませんでした: {0}");
+        Tx("GitHub'daki son sürüme bakılıyor...", "Looking for the latest version on GitHub...", "GitHub で最新バージョンを確認中...");
     }
 }

@@ -57,6 +57,14 @@ static class Program
                 Native.FocusWindow(App.Title);
                 return 0;
             }
+            // Önceki oturumda indirilmiş ve doğrulanmış yeni sürüm bekliyorsa (kip: otomatik) şimdi yerine koy ve onunla aç
+            if (installed && exe != null && Updater.ModeFromFile(root) == "otomatik" && Updater.Pending(exe, App.Version) != null && Updater.Swap(exe))
+            {
+                try { mutex.ReleaseMutex(); } catch { }
+                Launch(exe, args.Where(a => a != "--no-splash").Append("--no-splash").ToArray());
+                return 0;
+            }
+            if (exe != null) Task.Run(() => Updater.CleanOld(exe));   // önceki güncellemeden kalan .old
             try { app.Run(); }
             finally
             {
@@ -72,6 +80,8 @@ static class Program
             }
         }
 
+        // Ayarlar > Güncelleme: indirilmiş exe yerine konur ve SyHost onunla yeniden açılır (aşağıdaki RestartApp yolu)
+        if (app.SwapOnExit) { Updater.Swap(exe); app.RestartApp = true; }
         // Kurulum/güncelleme bitti: SyHost'u yeni yerinden aç (animasyon tekrar oynamasın)
         if (app.LaunchAfterExit != null) Launch(app.LaunchAfterExit, new[] { "--no-splash" });
         // Dil değişince: aynı yerden, açılış animasyonu tekrar oynamadan (Terminal sürümü de böyle)

@@ -27,13 +27,14 @@ sealed partial class App
         ("yedek", "SUNUCU", "Otomatik yedek", "Sunucu açıkken dünya kaç saatte bir yedeklensin. 0 = kapalı."),
         ("sakla", "SUNUCU", "Saklanacak yedek", "Her sunucuda tutulacak en yeni yedek sayısı."),
         ("cokme", "SUNUCU", "Çökerse yeniden başlat", "Sunucu beklenmedik şekilde kapanırsa 10 saniye sonra yeniden açılır."),
+        ("guncelleme", "SYHOST", "Güncelleme", "SyHost'un yeni sürümlerine GitHub'dan bakılır. Otomatik: indirilir ve bir sonraki açılışta kurulur. Sor: yalnızca haber verir, Enter ile kurarsın. Dosyanın SHA-256 karması doğrulanmazsa hiçbir şey değişmez."),
         ("ac", "SYHOST", "Klasörü aç", "SyHost klasörünü Explorer'da açar."),
         ("kaldir", "SYHOST", "SyHost'u kaldır", "Kısayolları ve klasör dışındaki izleri kaldırır; istersen klasörü de siler."),
         ("gizli", "SYHOST", "", ""),   // boş görünen gizli satır: kod burada girilir
     };
 
     // Görünen satırlar: yazı tipi satırı yalnızca gizli kod girildiyse
-    (string Key, string Group, string Label, string Help)[] VisibleSettings() => Array.FindAll(SettingRows, r => r.Key != "font" || Cfg.gizliKod == true);
+    (string Key, string Group, string Label, string Help)[] VisibleSettings() => Array.FindAll(SettingRows, r => (r.Key != "font" || Cfg.gizliKod == true) && (r.Key != "guncelleme" || ShowSelf));
 
     void OpenSettings()
     {
@@ -76,6 +77,7 @@ sealed partial class App
             case "sakla": return c.text + Cfg.saklanacakYedek + R + c.dark + "   ‹ ›" + R;
             case "cokme": return OnOff(Cfg.cokerseYenidenBaslat);
             case "font": return c.text + (Cfg.yaziTipi == "craft" ? "SyHost Craft" : "Cascadia Mono") + R + c.dark + "   ‹ ›" + R;
+            case "guncelleme": return SelfUpdateValue();
             case "ac": return c.dim + AppRoot + R;
             default: return "";
         }
@@ -195,6 +197,7 @@ sealed partial class App
             case "sakla": Cfg.saklanacakYedek = Math.Clamp(Cfg.saklanacakYedek + d, 1, 100); SaveConfig(); return;
             case "cokme": Cfg.cokerseYenidenBaslat = !Cfg.cokerseYenidenBaslat; SaveConfig(); return;
             case "font": Cfg.yaziTipi = Cfg.yaziTipi == "craft" ? "" : "craft"; SaveConfig(); ApplyFont(); return;
+            case "guncelleme": SelfUpdateAdjust(d); return;
             case "masaustu": case "baslat": SettingEnter(key); return;
         }
     }
@@ -228,6 +231,7 @@ sealed partial class App
                 StartFirstRun("java"); ResetFrame(); return;
             case "yazi": case "oyuncu": case "yedek": case "sakla": SettingAdjust(key, +1); return;
             case "cokme": case "font": SettingAdjust(key, +1); return;
+            case "guncelleme": SelfUpdateEnter(); return;
             case "ac": if (!TestMode) { try { Process.Start(new ProcessStartInfo("explorer.exe", "\"" + AppRoot + "\"") { UseShellExecute = true }); } catch { } } return;
             case "kaldir": StartUninstall(); return;
         }

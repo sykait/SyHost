@@ -39,6 +39,8 @@ public sealed class Settings
     public bool? gizliKod { get; set; }
     /// <summary>Yazı tipi: null ya da "" Cascadia Mono, "craft" SyHost Craft (gizli kodla açılır)</summary>
     public string yaziTipi { get; set; }
+    /// <summary>Otomatik güncelleme: null/"otomatik" (varsayılan), "sor" ya da "kapali". Yalnızca Modern kullanır.</summary>
+    public string guncelleme { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement> Extra { get; set; }
 }
 

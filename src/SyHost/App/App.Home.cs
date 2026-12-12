@@ -79,7 +79,7 @@ sealed partial class App
         };
         rows.Add("");
         for (int i = 0; i < 6; i++) rows.Add("    " + logo[i] + (W >= LogoW + 52 ? "        " + info[i] : ""));
-        rows.Add("");
+        rows.Add(SelfUpdateLine());   // yeni sürüm yoksa boş satır: ana menünün düzeni değişmez
         rows.Add(Rule(Lang.L("SUNUCULARIN"), W, c.dim + Lang.L(" {0} sunucu ", Servers.Count) + R));
         rows.Add("");
         int sel = Math.Min(HomeSel, Servers.Count);
