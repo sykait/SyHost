@@ -10,6 +10,7 @@
 //    SyHost.exe --selftest playitfile <dosya> <karma|-> ...   playit indirmesinin denetimi (App.PlayitFileOk)
 //    SyHost.exe --selftest playiturl <adres>...                 hesap bağlama adresi (App.IsPlayitUrl)
 //    SyHost.exe --selftest gc <java.exe> <pid> <Xmx bayt>   Java belleği: jcmd var mı, kullanılan %, GC.run sonrası % (JavaGc)
+//    SyHost.exe --selftest plugin <repo|install|list|remove|official> <Data> [sahip/depo|kimlik]   eklentiler (SYHOST_GITHUB_API'deki sahte GitHub'a bakar)
 //    SyHost.exe --selftest update <exe kopyası> <şimdiki sürüm> <0|1|p>   güncelleyici: SYHOST_UPDATE_API'deki sahte GitHub'a bakar, indirir, doğrular; 1 ise yer değiştirir, p yalnızca bekleyeni denetler
 //  Kullanıcının gerçek kısayollarına ve verilerine dokunmaz: hepsi verilen klasörlerde çalışır.
 // =====================================================================
@@ -42,12 +43,47 @@ static class SelfTest
                 case "playiturl":
                     foreach (string u in args.Skip(2)) Console.WriteLine("url|" + u + "|" + (App.IsPlayitUrl(u) ? "ok" : "fail"));
                     return 0;
+                case "plugin": return TestPlugin(args);
                 case "gc": return TestGc(args[2], int.Parse(args[3]), long.Parse(args[4]));
                 case "update": return TestUpdate(args[2], args[3], args.Length > 4 ? args[4] : "0");
                 default: Console.WriteLine("bilinmeyen test: " + what); return 2;
             }
         }
         catch (Exception e) { Console.WriteLine("HATA: " + e); return 1; }
+    }
+
+    static int TestPlugin(string[] a)
+    {
+        string op = a[2], data = a.Length > 3 ? a[3] : "", arg = a.Length > 4 ? a[4] : "";
+        try
+        {
+            switch (op)
+            {
+                case "official":
+                    foreach (PluginDef d in Plugins.Official)
+                        Console.WriteLine("sonuc|resmi|" + d.Id + "|" + d.Url.StartsWith("https://github.com/" + d.Repo + "/releases/download/") + "|" + (d.Sha256.Length == 64) + "|" + d.Official);
+                    return 0;
+                case "repo":
+                {
+                    PluginDef d = Plugins.FromRepo(arg);
+                    Console.WriteLine("sonuc|depo|" + d.Id + "|" + d.File + "|" + d.Version + "|" + d.Sha256.Substring(0, 8));
+                    return 0;
+                }
+                case "install":
+                {
+                    PluginDef d = Plugins.FromRepo(arg);
+                    Plugins.Install(data, d, "0.0.1");
+                    Console.WriteLine("sonuc|kuruldu|" + d.Id);
+                    return 0;
+                }
+                case "remove": Plugins.Remove(data, arg); Console.WriteLine("sonuc|kaldirildi|" + arg); return 0;
+                case "list":
+                    foreach (PluginDef d in Plugins.All(data)) Console.WriteLine("sonuc|liste|" + d.Id + "|" + d.Official + "|" + d.Installed);
+                    return 0;
+                default: Console.WriteLine("bilinmeyen: " + op); return 2;
+            }
+        }
+        catch (UpdateError e) { Console.WriteLine("sonuc|hata|" + e.Message); return 0; }
     }
 
     static int TestGc(string java, int pid, long xmx)

@@ -62,6 +62,31 @@ try {
         $t = Frame @{} 'en' -Show:$false
         Check ($t -notmatch 'Clean Java memory') 'kare testinde (parity) gizli'
     } finally { $base = $sc0 }
+    Write-Host "`n--- Eklentiler ekranı" -ForegroundColor Cyan
+    $pl = @{ 'state.screen' = 'plugins' }
+    $t = Frame $pl
+    Check ($t -match 'PLUGINS') 'başlık'
+    Check ($t -match '\[● Official 1\] \[● Community 0\]') 'süzgeç çubuğu: Resmî 1, Topluluk 0, ikisi de açık'
+    Check ($t -match 'FRS\s+veyselpavyoncuoglu\s+\[Official\]\s+v2\.2\s+not set up') 'FRS satırı: resmî, v2.2, kurulu değil'
+    Check ($t -match 'administrator permission') 'FRS: yönetici izni uyarısı'
+    Check ($t -match 'shrink a server') 'FRS: Java belleğini küçültmediği açıkça yazılı'
+    $t = Frame ($pl + @{ 'state.plugMask' = 2 })
+    Check ($t -match '\[○ Official 1\] \[● Community 0\]' -and $t -match 'No plugins in this filter') 'yalnızca Topluluk açık: boş liste ve yönlendirme'
+    $t = Frame ($pl + @{ 'state.plugTag' = 3 })
+    Check ($t -match 'Tag ‹ Backup ›' -and $t -match 'No plugins in this filter') 'etiket süzgeci (Yedek): FRS görünmez'
+    $t = Frame ($pl + @{ 'state.plugMode' = 'sor'; 'state.plugRepo' = 'acme/tool' })
+    Check ($t -match 'COMMUNITY PLUGIN: the SyHost team has not reviewed this') 'topluluk onayı: inceleme yapılmadığı uyarısı'
+    Check ($t -match 'acme' -and $t -match 'aaaaaaaaaaaaaaaa') 'topluluk onayı: yayıncı ve SHA-256 gösteriliyor'
+    $t = Frame ($pl + @{ 'state.plugMode' = 'ekle'; 'state.plugInput' = 'acme/to' })
+    Check ($t -match 'github\.com/acme/to') 'depo yazma kutusu'
+    $t = Frame $pl 'tr'
+    Check ($t -match 'EKLENTİLER' -and $t -match '\[● Resmî 1\]') 'Türkçe'
+    $t = Frame $pl 'ja'
+    Check ($t -match 'プラグイン' -and $t -match '公式') 'Japonca'
+    $t = Frame @{ 'state.screen' = 'home' }
+    Check ($t -match 'E plugins') 'ana menü: "E plugins" tuşu görünür'
+    $t = Frame @{ 'state.screen' = 'home' } 'en' -Show:$false
+    Check ($t -notmatch 'E plugins') 'kare testinde (parity) ana menüde yok'
     Write-Host "`n--- Güncelleme: ana menü satırı" -ForegroundColor Cyan
     $homeP = @{ 'state.screen' = 'home'; 'state.selfState' = 'hazir'; 'state.selfVer' = '1.3.0' }
     $t = Frame $homeP

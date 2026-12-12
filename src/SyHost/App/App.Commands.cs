@@ -218,6 +218,7 @@ sealed partial class App
             case "settings": HandleSettingsKey(k, ctrl); return;
             case "uninstall": HandleUninstallKey(k, ctrl); return;
             case "profile": HandleProfileKey(k, ctrl); return;
+            case "plugins": HandlePluginKey(k, ctrl); return;
         }
         // --- sunucu ekranı ---
         if (Mode == "closing") return;

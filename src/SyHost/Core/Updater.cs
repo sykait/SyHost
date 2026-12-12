@@ -130,25 +130,7 @@ static class Updater
         Discard(exe);
         try
         {
-            using (HttpClient h = Http(current))
-            using (HttpResponseMessage resp = h.GetAsync(r.Url, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult())
-            {
-                resp.EnsureSuccessStatusCode();
-                // Başka bir şey yazmasın/yer değiştirmesin diye indirme bitene kadar kilitli tutulur
-                using (var fs = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None))
-                using (Stream src = resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
-                {
-                    byte[] buf = new byte[81920];
-                    long total = 0; int n;
-                    while ((n = src.Read(buf, 0, buf.Length)) > 0)
-                    {
-                        total += n;
-                        if (total > r.Size) throw new UpdateError("dosya beklenenden büyük");
-                        fs.Write(buf, 0, n);
-                        progress?.Invoke(total, r.Size);
-                    }
-                }
-            }
+            FetchFile(r.Url, dest, r.Size, current, progress, Overridden);
             Verify(dest, r.Version, r.Sha256, r.Size);
             File.WriteAllText(SidePath(exe), "{\"version\":\"" + r.Version + "\",\"sha256\":\"" + r.Sha256 + "\",\"size\":" + r.Size + "}");
         }
@@ -156,6 +138,27 @@ static class Updater
         {
             Discard(exe);
             throw ex is UpdateError ? ex : new UpdateError(ex.Message);
+        }
+    }
+
+    /// <summary>Bir adresi dosyaya indirir (yalnızca https; test için loopback http). Beklenenden büyükse keser. Dosya indirme bitene kadar kilitli tutulur.</summary>
+    public static void FetchFile(string url, string dest, long size, string current, Action<long, long> progress, bool allowLoopbackHttp = false)
+    {
+        bool ok = Uri.TryCreate(url, UriKind.Absolute, out Uri u) && (u.Scheme == Uri.UriSchemeHttps || (allowLoopbackHttp && u.IsLoopback));
+        if (!ok) throw new UpdateError("yalnızca https adresinden indirilir");
+        using HttpClient h = Http(current);
+        using HttpResponseMessage resp = h.GetAsync(url, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
+        resp.EnsureSuccessStatusCode();
+        using var fs = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None);
+        using Stream src = resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult();
+        byte[] buf = new byte[81920];
+        long total = 0; int n;
+        while ((n = src.Read(buf, 0, buf.Length)) > 0)
+        {
+            total += n;
+            if (total > size) throw new UpdateError("dosya beklenenden büyük");
+            fs.Write(buf, 0, n);
+            progress?.Invoke(total, size);
         }
     }
 

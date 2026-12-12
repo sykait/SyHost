@@ -506,6 +506,12 @@ sealed partial class App
         // Modern'e özel kare denetimi (SYHOST_SHOW_SELF=1): güncelleme durumu
         if (Has(st, "selfState", out v)) SelfState = v.GetString();
         if (Has(st, "selfVer", out v)) SelfVer = v.GetString();
+        if (Has(st, "plugMask", out v)) PlugMask = v.GetInt32();
+        if (Has(st, "plugTag", out v)) PlugTag = v.GetInt32();
+        if (Has(st, "plugSel", out v)) PlugSel = v.GetInt32();
+        if (Has(st, "plugMode", out v)) PlugMode = v.GetString();
+        if (Has(st, "plugInput", out v)) PlugInput = v.GetString();
+        if (Has(st, "plugRepo", out v)) PlugPending = new PluginDef { Id = "c-acme-tool", Name = "tool", Publisher = "acme", Repo = v.GetString(), Version = "1.4", File = "tool.exe", Size = 4194304, Sha256 = new string('a', 64) };
         if (Has(st, "selfGot", out v)) { SelfGot = v.GetInt64(); SelfTotal = 100; }
         if (Has(st, "log", out v))
             foreach (var e in v.EnumerateArray())

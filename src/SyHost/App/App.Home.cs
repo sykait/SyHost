@@ -56,6 +56,8 @@ sealed partial class App
         if (ctrl && k.Key == ConsoleKey.Q) { StartOutro(); return; }
         // P: seçili sunucunun profili (açıklama, simge, ayarlar)
         if (LetterKey(k) == ConsoleKey.P && !ctrl) { if (HomeSel < Servers.Count) OpenProfile(Servers[HomeSel], "home"); return; }
+        // E: eklentiler (yalnızca Modern)
+        if (LetterKey(k) == ConsoleKey.E && !ctrl && ShowSelf) { OpenPlugins(); return; }
         // G (Türkçe) / U: seçili sunucunun mod paketini güncelle
         if ((LetterKey(k) == ConsoleKey.G || LetterKey(k) == ConsoleKey.U) && !ctrl) { if (HomeSel < Servers.Count && Allow("homeEnter", 800)) StartUpdate(Servers[HomeSel]); return; }
         if (k.Key == ConsoleKey.L && !ctrl) { if (Allow("lang", 1500)) SwitchLanguage(); return; }
@@ -155,7 +157,7 @@ sealed partial class App
         UpdateSky(W, H, 0.07, 1, false, 0.75);
         for (int r1 = 0; r1 < rows.Count; r1++) { if (rows[r1] == "") rows[r1] = SkySeg(r1, 0, W); }
         rows.Add(c.dark + Ps.Rep("─", W) + R);
-        rows.Add(" " + Key("↑↓", Lang.L("seç")) + Key("Enter", Lang.L("aç")) + Key("+", Lang.L("yeni sunucu")) + Key("Del", Lang.L("listeden kaldır")) + Key("L", Lang.L("dil") + ": " + Lang.NameOf(Lang.Code)) + Key("F9", Lang.L("ayarlar")) + Key("F2", Lang.L("gizle")) + c.dark + "│  " + R + Pill("200;30;45", "255;255;255", Lang.L("F10 ÇIK")));
+        rows.Add(" " + Key("↑↓", Lang.L("seç")) + Key("Enter", Lang.L("aç")) + Key("+", Lang.L("yeni sunucu")) + Key("Del", Lang.L("listeden kaldır")) + Key("L", Lang.L("dil") + ": " + Lang.NameOf(Lang.Code)) + Key("F9", Lang.L("ayarlar")) + (ShowSelf ? Key("E", Lang.L("eklentiler")) : "") + Key("F2", Lang.L("gizle")) + c.dark + "│  " + R + Pill("200;30;45", "255;255;255", Lang.L("F10 ÇIK")));
         return rows;
     }
 

@@ -663,6 +663,7 @@ sealed partial class App
             case "settings": rows = RenderSettings(W, H); break;
             case "uninstall": rows = RenderUninstall(W, H); break;
             case "profile": rows = RenderProfile(W, H); break;
+            case "plugins": rows = RenderPlugins(W, H); break;
             default:
             {
                 rows = RenderServer(W, H);
@@ -712,7 +713,7 @@ sealed partial class App
 
     bool Animating()
     {
-        if (Ps.In(Screen, "splash", "wizard", "home", "outro", "firstrun", "settings", "uninstall", "profile")) return true;
+        if (Ps.In(Screen, "splash", "wizard", "home", "outro", "firstrun", "settings", "uninstall", "profile", "plugins")) return true;
         if (Screen == "server" && UiMode == "buyuk") return true;
         if (Screen == "server" && (Ps.In(Status, "BASLIYOR", "DURUYOR") || Ps.In(Mode, "closing", "kapat") || BackupStage != null)) return true;
         return false;
