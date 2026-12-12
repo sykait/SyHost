@@ -9,6 +9,7 @@
 //    SyHost.exe --selftest trust <dosya>...   her dosya için "signed" ya da "unsigned" (Trust.IsSigned; hiçbirini çalıştırmaz)
 //    SyHost.exe --selftest playitfile <dosya> <karma|-> ...   playit indirmesinin denetimi (App.PlayitFileOk)
 //    SyHost.exe --selftest playiturl <adres>...                 hesap bağlama adresi (App.IsPlayitUrl)
+//    SyHost.exe --selftest gc <java.exe> <pid> <Xmx bayt>   Java belleği: jcmd var mı, kullanılan %, GC.run sonrası % (JavaGc)
 //    SyHost.exe --selftest update <exe kopyası> <şimdiki sürüm> <0|1|p>   güncelleyici: SYHOST_UPDATE_API'deki sahte GitHub'a bakar, indirir, doğrular; 1 ise yer değiştirir, p yalnızca bekleyeni denetler
 //  Kullanıcının gerçek kısayollarına ve verilerine dokunmaz: hepsi verilen klasörlerde çalışır.
 // =====================================================================
@@ -41,11 +42,24 @@ static class SelfTest
                 case "playiturl":
                     foreach (string u in args.Skip(2)) Console.WriteLine("url|" + u + "|" + (App.IsPlayitUrl(u) ? "ok" : "fail"));
                     return 0;
+                case "gc": return TestGc(args[2], int.Parse(args[3]), long.Parse(args[4]));
                 case "update": return TestUpdate(args[2], args[3], args.Length > 4 ? args[4] : "0");
                 default: Console.WriteLine("bilinmeyen test: " + what); return 2;
             }
         }
         catch (Exception e) { Console.WriteLine("HATA: " + e); return 1; }
+    }
+
+    static int TestGc(string java, int pid, long xmx)
+    {
+        string jcmd = JavaGc.FindJcmd(java);
+        Console.WriteLine("sonuc|jcmd|" + (jcmd == null ? "yok" : "var"));
+        if (jcmd == null) return 0;
+        Console.WriteLine("sonuc|once|" + JavaGc.UsedPercent(jcmd, pid, xmx));
+        Console.WriteLine("sonuc|gc|" + (JavaGc.Run(jcmd, pid, "GC.run", 60000) == null ? "olmadi" : "tamam"));
+        Console.WriteLine("sonuc|sonra|" + JavaGc.UsedPercent(jcmd, pid, xmx));
+        Console.WriteLine("sonuc|ayristir|" + JavaGc.ParseUsedKb(" garbage-first heap   total 410624K, used 205848K [0x00") + "," + JavaGc.ParseUsedKb("garbage-first heap total reserved 1048576K, committed 410624K, used 99K") + "," + JavaGc.ParseUsedKb("yok"));
+        return 0;
     }
 
     // Her satır "sonuc|ad|değer"; test betiği (tests\update\Test-Updater.ps1) bunları sahte GitHub'ın durumuyla karşılaştırır

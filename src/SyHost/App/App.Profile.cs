@@ -32,6 +32,8 @@ sealed partial class App
         Prof.Return = ret;
         Prof.IdleMin = srv.bosKapat ?? 0;
         Prof.RamBack = srv.ramGeri != false;
+        ProfileState.ShowGc = ShowSelf;
+        Prof.GcPct = srv.gcEsik ?? 0;
         Screen = "profile";
         ResetFrame();
     }
@@ -54,6 +56,7 @@ sealed partial class App
             {
                 ProfSrv.bosKapat = p.IdleMin > 0 ? p.IdleMin : null;
                 ProfSrv.ramGeri = p.RamBack ? null : false;
+                ProfSrv.gcEsik = p.GcPct > 0 ? p.GcPct : null;
                 SaveServers(); p.ExtraDirty = false; saved = true;
             }
         }
@@ -248,12 +251,13 @@ sealed partial class App
             case "koruma": return c.text + Lang.L("{0} blok", p.Int("spawn-protection", 16)) + R + arrows;
             case "bosKapat": return (p.IdleMin > 0 ? c.green + Bo + Lang.L("{0} dk sonra kapat", p.IdleMin) : c.dim + Bo + Up(Lang.L("kapalı"))) + R + arrows;
             case "ramGeri": return ProfOnOff(p.RamBack) + arrows;
+            case "gcEsik": return (p.GcPct > 0 ? c.green + Bo + Lang.L("%{0} dolunca", p.GcPct) : c.dim + Bo + Up(Lang.L("kapalı"))) + R + arrows;
         }
         return "";
     }
 
     static readonly string[] ProfLabels = { "Açıklama 1. satır", "Açıklama 2. satır", "Hazır açıklama", "Simge", "Online mod", "Maks. oyuncu", "Beyaz liste", "Zorluk", "Oyun modu", "PvP", "Görüş mesafesi",
-        "Dünya", "Hayvan üremesi", "Canavar üremesi", "Köylü üremesi", "Komut blokları", "Uçma izni", "Nether", "Yapılar", "Spawn koruması", "Boşken kapat", "Boşta RAM'i geri ver" };
+        "Dünya", "Hayvan üremesi", "Canavar üremesi", "Köylü üremesi", "Komut blokları", "Uçma izni", "Nether", "Yapılar", "Spawn koruması", "Boşken kapat", "Boşta RAM'i geri ver", "Java belleğini temizle" };
 
     List<string> ProfHelp(string f)
     {
@@ -288,6 +292,7 @@ sealed partial class App
             case "yapilar": l.Add(Lang.L("Kapalıysa yeni açılan bölgelerde köy, kale gibi yapılar oluşmaz. Mevcut bölgeler değişmez.")); break;
             case "koruma": l.Add(Lang.L("Başlangıç noktasının çevresinde (blok) sadece yöneticiler inşa edebilir. 0 = kapalı.")); break;
             case "bosKapat": l.Add(Lang.L("Kimse yokken bu süre dolunca sunucu kendiliğinden kapanır, RAM boşalır. Kapanınca arkadaşların giremez; SyHost'ta 'baslat' yaz.")); break;
+            case "gcEsik": l.Add(Lang.L("Sunucunun Java belleği bu oranda dolunca SyHost Java'ya çöp topla komutu gönderir; dolu görünen ama kullanılmayan bellek geri alınır. Sunucu bir an takılabilir. jcmd gerekir (JDK); SyHost'un indirdiği Java'da (JRE) yoktur.")); break;
             case "ramGeri": l.Add(Lang.L("Açıksa sunucu sakinken kullanılmayan RAM Windows'a geri verilir. Yeniden başlatınca geçerli olur.")); break;
         }
         return l;

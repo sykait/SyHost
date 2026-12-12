@@ -47,6 +47,21 @@ try {
     Write-Host "`n--- Güncelleme: kare testinde (parity) gizli" -ForegroundColor Cyan
     $t = Frame @{ 'state.settings' = @{ sel = 11 } } 'en' -Show:$false
     Check ($t -notmatch 'Updates\s+automatic') 'SYHOST_SHOW_SELF olmadan satır yok'
+    Write-Host "`n--- Profil: Java belleğini temizle satırı" -ForegroundColor Cyan
+    $prof = Get-Content (Join-Path $Repo 'tests\parity\scenarios\p12-profile-ramgeri-en.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $pf = @{ field = 22; gcPct = 80 }
+    $sc0 = $base; $base = $prof
+    try {
+        $prof.state.profile | Add-Member -NotePropertyName field -NotePropertyValue 22 -Force; $prof.state.profile | Add-Member -NotePropertyName gcPct -NotePropertyValue 80 -Force
+        $t = Frame @{}
+        Check ($t -match 'Clean Java memory\s+at 80%') 'satır görünür: "at 80%"'
+        Check ($t -match 'When the server') 'açıklama görünür'
+        $prof.state.profile.gcPct = 0
+        $t = Frame @{}
+        Check ($t -match 'Clean Java memory\s+OFF') 'kapalı'
+        $t = Frame @{} 'en' -Show:$false
+        Check ($t -notmatch 'Clean Java memory') 'kare testinde (parity) gizli'
+    } finally { $base = $sc0 }
     Write-Host "`n--- Güncelleme: ana menü satırı" -ForegroundColor Cyan
     $homeP = @{ 'state.screen' = 'home'; 'state.selfState' = 'hazir'; 'state.selfVer' = '1.3.0' }
     $t = Frame $homeP

@@ -77,6 +77,8 @@ public sealed class ServerEntry
     public int? bosKapat { get; set; }
     /// <summary>Sunucu sakinken kullanılmayan RAM Windows'a geri verilsin mi? (null: evet)</summary>
     public bool? ramGeri { get; set; }
+    /// <summary>Java belleği bu yüzdeye gelince çöp topla (null/0: kapalı). Yalnızca Modern.</summary>
+    public int? gcEsik { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement> Extra { get; set; }
 }
 

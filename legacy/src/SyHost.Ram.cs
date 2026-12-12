@@ -48,6 +48,17 @@ namespace SyHost
         /// <summary>Kimse yokken kapat süreleri (dakika). 0: kapalı.</summary>
         public static readonly int[] IdleSteps = { 0, 5, 10, 15, 20, 30, 45, 60, 90, 120 };
 
+        /// <summary>Sunucunun Java belleği bu yüzdeye gelince çöp toplanır (0: kapalı).</summary>
+        public static readonly int[] GcSteps = { 0, 70, 75, 80, 85, 90, 95 };
+
+        public static int NextGc(int cur, int d)
+        {
+            int i = Array.IndexOf(GcSteps, cur);
+            if (i < 0) i = 0;
+            i = Math.Max(0, Math.Min(GcSteps.Length - 1, i + d));
+            return GcSteps[i];
+        }
+
         /// <summary>← → ile bir sonraki ya da önceki süre (başta ve sonda durur).</summary>
         public static int NextIdle(int cur, int d)
         {

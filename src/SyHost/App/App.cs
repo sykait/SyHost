@@ -320,6 +320,7 @@ sealed partial class App
                     double autoH = Cfg.otomatikYedekSaat;
                     if (autoH > 0 && Status == "ACIK" && BackupStage == null && (now - LastBackup).TotalHours >= autoH) { AddLog("panel", Lang.L("Otomatik yedek zamanı.")); StartBackup(); }
                     CheckIdleClose(now);
+                    CheckGc(now);
                 }
                 CheckInstall();
 
@@ -591,6 +592,8 @@ sealed partial class App
             if (Has(pr, "note", out v)) Prof.Note = v.GetString();
             if (Has(pr, "noteKind", out v)) Prof.NoteKind = v.GetString();
             if (Has(pr, "hasIcon", out v)) Prof.HasIcon = v.GetBoolean();
+            ProfileState.ShowGc = ShowSelf;
+            if (Has(pr, "gcPct", out v)) Prof.GcPct = v.GetInt32();
         }
         ApplyScenarioScreens(st);
     }

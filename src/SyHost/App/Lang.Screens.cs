@@ -679,5 +679,13 @@ static partial class Lang
         Tx("Sunucu açıkken ya da kurulum sürerken güncellenmez. Önce sunucuyu kapat.", "SyHost does not update while a server is running or an install is in progress. Stop the server first.", "サーバー実行中やインストール中は更新しません。先にサーバーを停止してください。");
         Tx("Kontrol edilemedi: {0}", "Could not check: {0}", "確認できませんでした: {0}");
         Tx("GitHub'daki son sürüme bakılıyor...", "Looking for the latest version on GitHub...", "GitHub で最新バージョンを確認中...");
+        // ---------- 1.3: Java belleği temizliği ----------
+        Tx("Java belleğini temizle", "Clean Java memory", "Java メモリを整理");
+        Tx("%{0} dolunca", "at {0}%", "{0}% で実行");
+        Tx("Sunucunun Java belleği bu oranda dolunca SyHost Java'ya çöp topla komutu gönderir; dolu görünen ama kullanılmayan bellek geri alınır. Sunucu bir an takılabilir. jcmd gerekir (JDK); SyHost'un indirdiği Java'da (JRE) yoktur.", "When the server's Java memory is this full, SyHost tells Java to run a garbage collection, which takes back memory that looks used but is not. The server may stall for a moment. Needs jcmd (a JDK); the Java SyHost downloads (a JRE) does not have it.", "サーバーの Java メモリがこの割合まで埋まると、SyHost が Java にガベージコレクションを指示し、使われていないのに埋まって見えるメモリを回収します。サーバーが一瞬止まることがあります。jcmd (JDK) が必要で、SyHost がダウンロードする Java (JRE) には含まれません。");
+        Tx("Java belleği temizlenemiyor: bu Java'da jcmd yok (JRE). Bir JDK kurman gerekir.", "Cannot clean Java memory: this Java has no jcmd (it is a JRE). Install a JDK.", "Java メモリを整理できません: この Java には jcmd がありません (JRE)。JDK をインストールしてください。");
+        Tx("Java belleği temizlenemedi (jcmd yanıt vermedi).", "Could not clean Java memory (jcmd did not answer).", "Java メモリを整理できませんでした (jcmd が応答しません)。");
+        Tx("Java belleği %{0} → %{1}: hâlâ yüksek, bellek gerçekten kullanılıyor. RAM paketini artırmayı düşün (F3).", "Java memory {0}% → {1}%: still high, the memory is really in use. Consider a bigger RAM pack (F3).", "Java メモリ {0}% → {1}%: まだ高く、実際に使われています。RAM パックを増やすことを検討してください (F3)。");
+        Tx("Java belleği temizlendi: %{0} → %{1}", "Java memory cleaned: {0}% → {1}%", "Java メモリを整理しました: {0}% → {1}%");
     }
 }

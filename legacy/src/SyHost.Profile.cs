@@ -531,8 +531,13 @@ namespace SyHost
         public bool RamBack = true;    // boşta RAM'i Windows'a geri ver (sunucular.json)
         public bool ExtraDirty;        // IdleMin ya da RamBack değişti: ekran sunucular.json'a yazmalı
 
-        public static readonly string[] Fields = { "motd1", "motd2", "sablon", "simge", "online", "oyuncu", "beyaz", "zorluk", "mod", "pvp", "gorus",
+        public int GcPct;              // sunucunun Java belleği bu yüzdeye gelince çöp topla (0: kapalı). Yalnızca Modern kullanır
+        public static bool ShowGc;     // Modern açar; Terminal sürümünde "gcEsik" satırı hiç görünmez
+        static readonly string[] BaseFields = { "motd1", "motd2", "sablon", "simge", "online", "oyuncu", "beyaz", "zorluk", "mod", "pvp", "gorus",
             "dunya", "hayvan", "canavar", "koylu", "komutblok", "ucma", "nether", "yapilar", "koruma", "bosKapat", "ramGeri" };
+        static readonly string[] GcFields = { "motd1", "motd2", "sablon", "simge", "online", "oyuncu", "beyaz", "zorluk", "mod", "pvp", "gorus",
+            "dunya", "hayvan", "canavar", "koylu", "komutblok", "ucma", "nether", "yapilar", "koruma", "bosKapat", "ramGeri", "gcEsik" };
+        public static string[] Fields { get { return ShowGc ? GcFields : BaseFields; } }
         public static readonly string[] Difficulties = { "peaceful", "easy", "normal", "hard" };
         public static readonly string[] GameModes = { "survival", "creative", "adventure" };
 
@@ -594,6 +599,7 @@ namespace SyHost
                 case "koruma": Set("spawn-protection", Math.Max(0, Math.Min(64, Int("spawn-protection", 16) + d)).ToString(CultureInfo.InvariantCulture)); break;
                 case "bosKapat": IdleMin = RamAdvisor.NextIdle(IdleMin, d); ExtraDirty = true; break;   // yeniden başlatma gerekmez
                 case "ramGeri": RamBack = !RamBack; ExtraDirty = true; Restart = true; break;           // bir sonraki açılışta geçerli olur
+                case "gcEsik": GcPct = RamAdvisor.NextGc(GcPct, d); ExtraDirty = true; break;           // yeniden başlatma gerekmez
             }
         }
 
