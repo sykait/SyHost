@@ -579,6 +579,7 @@ sealed partial class App
         {
             var srv = Servers.Find(x => x.id == pr.GetProperty("server").GetString());
             ProfSrv = srv;
+            ProfileState.ShowGc = ShowSelf;   // Field'ı sınırlayan satır sayısı buna bağlı: önce
             Prof = ProfileState.Load(srv?.klasor ?? "", srv?.ad);
             if (Has(pr, "return", out v)) Prof.Return = v.GetString();
             if (Has(pr, "props", out var pp)) foreach (var q in pp.EnumerateObject()) Prof.Props[q.Name] = q.Value.GetString();
@@ -592,7 +593,6 @@ sealed partial class App
             if (Has(pr, "note", out v)) Prof.Note = v.GetString();
             if (Has(pr, "noteKind", out v)) Prof.NoteKind = v.GetString();
             if (Has(pr, "hasIcon", out v)) Prof.HasIcon = v.GetBoolean();
-            ProfileState.ShowGc = ShowSelf;
             if (Has(pr, "gcPct", out v)) Prof.GcPct = v.GetInt32();
         }
         ApplyScenarioScreens(st);

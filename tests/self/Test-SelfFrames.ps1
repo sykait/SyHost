@@ -52,7 +52,7 @@ try {
     $pf = @{ field = 22; gcPct = 80 }
     $sc0 = $base; $base = $prof
     try {
-        $prof.state.profile | Add-Member -NotePropertyName field -NotePropertyValue 22 -Force; $prof.state.profile | Add-Member -NotePropertyName gcPct -NotePropertyValue 80 -Force
+        $prof.state.keys = @(); $prof.state.profile | Add-Member -NotePropertyName field -NotePropertyValue 22 -Force; $prof.state.profile | Add-Member -NotePropertyName gcPct -NotePropertyValue 80 -Force
         $t = Frame @{}
         Check ($t -match 'Clean Java memory\s+at 80%') 'satır görünür: "at 80%"'
         Check ($t -match 'When the server') 'açıklama görünür'
