@@ -30,6 +30,8 @@ sealed partial class App
         ProfSrv = srv;
         Prof = ProfileState.Load(srv.klasor, srv.ad);
         Prof.Return = ret;
+        Prof.IdleMin = srv.bosKapat ?? 0;
+        Prof.RamBack = srv.ramGeri != false;
         Screen = "profile";
         ResetFrame();
     }
@@ -47,6 +49,13 @@ sealed partial class App
         {
             try { saved = p.Save(); }
             catch (Exception ex) { ProfNote("error", Lang.L("Kaydedilemedi: {0}", ex.Message)); return; }
+            // Sunucu ayarları (sunucular.json): boşken kapat, boşta RAM'i geri ver
+            if (p.ExtraDirty && ProfSrv != null)
+            {
+                ProfSrv.bosKapat = p.IdleMin > 0 ? p.IdleMin : null;
+                ProfSrv.ramGeri = p.RamBack ? null : false;
+                SaveServers(); p.ExtraDirty = false; saved = true;
+            }
         }
         if (p.Return == "server") SrvMax = TestMode ? SrvMax : ReadMaxPlayers(Cur?.klasor);
         if (p.Restart && ProfRunning) { p.Mode = "sor"; return; }
@@ -223,11 +232,28 @@ sealed partial class App
             case "mod": { string v = p.Get("gamemode", "survival").Trim().ToLowerInvariant(); return c.text + (ModeName.TryGetValue(v, out string n) ? Lang.L(n) : v) + R + arrows; }
             case "pvp": return ProfOnOff(p.Bool("pvp", true)) + arrows;
             case "gorus": return c.text + Lang.L("{0} chunk", p.Int("view-distance", 10)) + R + arrows;
+            case "dunya":
+            {
+                string seed = p.Get("level-seed", "").Trim();
+                string type = p.Get("level-type", "minecraft:normal").Trim();
+                return c.text + Lang.L("Tohum: ") + R + (seed.Length > 0 ? c.text + seed : c.dim + Lang.L("rastgele")) + R + c.dark + "  ·  " + R + c.text + Lang.L("Tür: ") + R + c.text + type.Replace("minecraft:", "") + R + c.dim + Lang.L("   (değişmez)") + R;
+            }
+            case "hayvan": return ProfOnOff(p.Bool("spawn-animals", true)) + arrows;
+            case "canavar": return ProfOnOff(p.Bool("spawn-monsters", true)) + arrows;
+            case "koylu": return ProfOnOff(p.Bool("spawn-npcs", true)) + arrows;
+            case "komutblok": return ProfOnOff(p.Bool("enable-command-block", false)) + arrows;
+            case "ucma": return ProfOnOff(p.Bool("allow-flight", false)) + arrows;
+            case "nether": return ProfOnOff(p.Bool("allow-nether", true)) + arrows;
+            case "yapilar": return ProfOnOff(p.Bool("generate-structures", true)) + arrows;
+            case "koruma": return c.text + Lang.L("{0} blok", p.Int("spawn-protection", 16)) + R + arrows;
+            case "bosKapat": return (p.IdleMin > 0 ? c.green + Bo + Lang.L("{0} dk sonra kapat", p.IdleMin) : c.dim + Bo + Up(Lang.L("kapalı"))) + R + arrows;
+            case "ramGeri": return ProfOnOff(p.RamBack) + arrows;
         }
         return "";
     }
 
-    static readonly string[] ProfLabels = { "Açıklama 1. satır", "Açıklama 2. satır", "Hazır açıklama", "Simge", "Online mod", "Maks. oyuncu", "Beyaz liste", "Zorluk", "Oyun modu", "PvP", "Görüş mesafesi" };
+    static readonly string[] ProfLabels = { "Açıklama 1. satır", "Açıklama 2. satır", "Hazır açıklama", "Simge", "Online mod", "Maks. oyuncu", "Beyaz liste", "Zorluk", "Oyun modu", "PvP", "Görüş mesafesi",
+        "Dünya", "Hayvan üremesi", "Canavar üremesi", "Köylü üremesi", "Komut blokları", "Uçma izni", "Nether", "Yapılar", "Spawn koruması", "Boşken kapat", "Boşta RAM'i geri ver" };
 
     List<string> ProfHelp(string f)
     {
@@ -252,6 +278,17 @@ sealed partial class App
             case "mod": l.Add(Lang.L("Yeni giren oyuncuların oyun modu.")); break;
             case "pvp": l.Add(Lang.L("Kapalıysa oyuncular birbirine zarar veremez.")); break;
             case "gorus": l.Add(Lang.L("Oyuncuların ne kadar uzağı görebileceği. Yüksek değer bilgisayarı yorar.")); break;
+            case "dunya": l.Add(Lang.L("Tohum ve dünya türü sadece dünya ilk oluşturulurken geçerlidir; sonradan değişmez. Yeni dünyada farklı bir tohum için sunucuyu yeniden kur.")); break;
+            case "hayvan": l.Add(Lang.L("Kapalıysa inek, koyun gibi hayvanlar doğmaz.")); break;
+            case "canavar": l.Add(Lang.L("Kapalıysa zombi, creeper gibi canavarlar doğmaz.")); break;
+            case "koylu": l.Add(Lang.L("Kapalıysa yeni köylüler ve gezgin tüccar doğmaz.")); break;
+            case "komutblok": l.Add(Lang.L("Açıksa komut blokları çalışır. Bazı mod paketleri bunu ister.")); break;
+            case "ucma": l.Add(Lang.L("Kapalıysa uçma modları olmadan havada kalan oyuncular atılır. Modlu uçma (jetpack, elytra) için açık bırak.")); break;
+            case "nether": l.Add(Lang.L("Kapalıysa Nether portalları çalışmaz.")); break;
+            case "yapilar": l.Add(Lang.L("Kapalıysa yeni açılan bölgelerde köy, kale gibi yapılar oluşmaz. Mevcut bölgeler değişmez.")); break;
+            case "koruma": l.Add(Lang.L("Başlangıç noktasının çevresinde (blok) sadece yöneticiler inşa edebilir. 0 = kapalı.")); break;
+            case "bosKapat": l.Add(Lang.L("Kimse yokken bu süre dolunca sunucu kendiliğinden kapanır, RAM boşalır. Kapanınca arkadaşların giremez; SyHost'ta 'baslat' yaz.")); break;
+            case "ramGeri": l.Add(Lang.L("Açıksa sunucu sakinken kullanılmayan RAM Windows'a geri verilir. Yeniden başlatınca geçerli olur.")); break;
         }
         return l;
     }
@@ -311,19 +348,31 @@ sealed partial class App
         }
         else
         {
-            rows.Add(Rule(Lang.L("AYARLAR"), W));
-            rows.Add("");
+            // Ayar listesi pencereye sığmazsa seçili satırın çevresi görünür; ▲ ▼ başka satırların olduğunu gösterir
+            var helpRows = new List<string>();
+            foreach (string l in ProfHelp(p.FieldKey)) foreach (string w in WordWrap(l, W - 6)) helpRows.Add("  " + c.dim + w + R);
+            int noteN = string.IsNullOrEmpty(p.Note) ? 0 : 2;
+            int avail = H - 2 - rows.Count - 2 - 1 - helpRows.Count - noteN;
+            var entries = new List<(int Idx, string Line)>();
             for (int i = 0; i < ProfileState.Fields.Length; i++)
             {
                 bool sel = i == p.Field;
                 string f = ProfileState.Fields[i];
                 string label = Lang.L(ProfLabels[i]);
                 string lc = f == "online" && !online ? c.yellow : sel ? Bo + c.text : c.soft;
-                rows.Add("  " + (sel ? c.brass + Bo + "❯ " : "  ") + R + lc + label + R + Ps.Rep(" ", Math.Max(1, 22 - VLen(label))) + ProfValue(f, sel));
-                if (i == 1 || i == 3 || i == 6) rows.Add("");
+                entries.Add((i, "  " + (sel ? c.brass + Bo + "❯ " : "  ") + R + lc + label + R + Ps.Rep(" ", Math.Max(1, 22 - VLen(label))) + ProfValue(f, sel)));
+                if (i == 1 || i == 3 || i == 6 || i == 10 || i == 19) entries.Add((-1, ""));
             }
+            int selPos = entries.FindIndex(e => e.Idx == p.Field);
+            int total = entries.Count;
+            int vis = Math.Max(5, Math.Min(total, avail));
+            int start = total <= vis ? 0 : Math.Max(0, Math.Min(selPos - vis / 2, total - vis));
+            string more = (start > 0 ? " ▲" : "") + (start + vis < total ? " ▼" : "");
+            rows.Add(Rule(Lang.L("AYARLAR"), W, more.Length > 0 ? c.dim + more + " " + R : ""));
             rows.Add("");
-            foreach (string l in ProfHelp(p.FieldKey)) foreach (string w in WordWrap(l, W - 6)) rows.Add("  " + c.dim + w + R);
+            for (int i = start; i < Math.Min(total, start + vis); i++) rows.Add(entries[i].Line);
+            rows.Add("");
+            foreach (string l in helpRows) rows.Add(l);
         }
         if (!string.IsNullOrEmpty(p.Note))
         {

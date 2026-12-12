@@ -474,6 +474,10 @@ $Scroll = 0; $Mode = 'log'; $ActivePack = 'normal'; $PackSel = 1
 $InputText = ''; $History = New-Object System.Collections.Generic.List[string]; $HistIdx = -1
 # Öneriler (Tab), komutlar ekranının sayfası, sürpriz yazı tipi (C#: App.State.cs)
 $SugSel = 0; $TabBase = $null; $TabLast = $null; $TabSel = 0; $CmdPage = 0
+# Konsol süzgeci (1 Genel, 2 Uyarılar, 4 Hatalar; üçü açık başlar), hata paneli, sunucunun son önekli satırından doğan kayıt (C#: App.State.cs)
+$FilterMask = 7; $ErrSel = 0; $ErrPrevMode = 'log'; $LastSrv = $null; $LastAdded = $null
+# Boşken kapat (sunucu ayarı): sunucu ne zamandan beri boş, kapanmadan önceki uyarı verildi mi; pencere efektlerini en son ne zaman kapattık
+$IdleSince = $null; $IdleWarned = $false; $LastGlass = [DateTime]::MinValue
 $SugMax = 7; $SugBg = "$E[48;2;28;28;32m"
 $Dirty = $true; $LastRender = [DateTime]::MinValue; $LastSize = ''; $WasVisible = $true; $HideTipShown = $false
 $PrevFrame = @()
@@ -547,7 +551,7 @@ function Set-UiMode([string]$m, [switch]$NoSave) {
     if (-not $NoSave) { Save-WinState }
     $script:UiMode = $m
     if ($m -eq 'kucuk') {
-        if ($Mode -notin 'log', 'kapat', 'closing') { $script:Mode = 'log' }
+        if ($Mode -notin 'log', 'kapat', 'closing', 'hata', 'komutlar') { $script:Mode = 'log' }
         Set-ConsoleSize $MiniSize[0] $MiniSize[1]
         $rc = Wait-WinRect
         if ($Win.kucukX -ne $null -and [SyHost.Native]::OnAnyScreen($Win.kucukX, $Win.kucukY)) { [SyHost.Native]::MoveTo($Win.kucukX, $Win.kucukY) }
@@ -582,11 +586,36 @@ function Toggle-UiMode {
 }
 
 # ---------- Konsol kaydı ----------
+# Kayıt, şu anki süzgeçlerle konsolda görünür mü? (Genel / Uyarılar / Hatalar + F5) — C#: LogShows
+function Test-LogShows($en) { [SyHost.ConsoleView]::Shows($FilterMask, [string]$en.K, [bool]$en.V, [bool]$Detail) }
+# Uyarı ve hata sayısı (tekrarlar tek sayılır): @(uyarı, hata) — C#: CountProblems
+function Get-ProblemCounts {
+    $w = 0; $e = 0
+    foreach ($en in $Log) { if ($en.K -ceq 'warn') { $w++ } elseif ($en.K -ceq 'error') { $e++ } }
+    , @($w, $e)
+}
+# Hata panelindeki kayıtlar: uyarılar ve hatalar, yeniden eskiye — C#: ProblemEntries
+function Get-ProblemEntries {
+    $l = New-Object System.Collections.Generic.List[object]
+    for ($i = $Log.Count - 1; $i -ge 0; $i--) { if ($Log[$i].K -ceq 'warn' -or $Log[$i].K -ceq 'error') { $l.Add($Log[$i]) } }
+    , $l
+}
+# Eklenen kayıt $script:LastAdded'dadır (çıktıya bir şey vermez: çağıran işlevlerin çıktısı bozulmasın)
 function Add-Log([string]$kind, [string]$msg, [string]$time, [bool]$vis = $true) {
     if (-not $time) { $time = (Get-Date).ToString('HH:mm:ss') }
-    $script:Log.Add([pscustomobject]@{ T = $time; K = $kind; M = $msg; V = $vis })
+    # Aynı uyarı/hata art arda gelirse yeni satır açma: sayacı artır (son 40 kayda bakılır)
+    if ($kind -ceq 'warn' -or $kind -ceq 'error') {
+        $seen = 0
+        for ($i = $script:Log.Count - 1; $i -ge 0 -and $seen -lt 40; $i--, $seen++) {
+            $p = $script:Log[$i]
+            if ($p.K -ceq $kind -and $p.M -ceq $msg) { $p.N++; $p.T = $time; $script:LastAdded = $p; $script:Dirty = $true; return }
+        }
+    }
+    $en = [pscustomobject]@{ T = $time; K = $kind; M = $msg; V = $vis; N = 1; D = $null }
+    $script:Log.Add($en)
+    $script:LastAdded = $en
     if ($script:Log.Count -gt 4000) { $script:Log.RemoveRange(0, 1000) }
-    if ($script:Scroll -gt 0 -and ($vis -or $Detail)) { $script:Scroll++ }
+    if ($script:Scroll -gt 0 -and (Test-LogShows $en)) { $script:Scroll++ }
     $script:Dirty = $true
 }
 # Dili sırayla değiştir (en → tr → ja), ayara kaydet ve SyHost'u yeni dille yeniden aç
@@ -752,7 +781,14 @@ function Start-Server {
     Ensure-VoiceHost
     $p = $Packs.$ActivePack
     $gc = if ($p.ramMax -ge 12) { '-XX:G1NewSizePercent=40 -XX:G1MaxNewSizePercent=50 -XX:G1HeapRegionSize=16M' } else { '-XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M' }
-    $jargs = "-Xms$($p.ramMin)G -Xmx$($p.ramMax)G $JvmBase $gc -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Dsyhost=1 $($Cur.baslat)"
+    # Boşta RAM'i geri ver (varsayılan açık): başlangıç belleği küçülür, G1 boştaki yığını Windows'a geri verir
+    $giveBack = ($Cur.ramGeri -ne $false)
+    $xms = if ($giveBack) { [string][SyHost.RamAdvisor]::IdleXms([int]$p.ramMin) } else { [string]$p.ramMin }
+    $idleFlags = if ($giveBack) { ' ' + [SyHost.RamAdvisor]::IdleFlags([int]$Cur.java) } else { '' }
+    $jargs = "-Xms${xms}G -Xmx$($p.ramMax)G $JvmBase $gc$idleFlags -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Dsyhost=1 $($Cur.baslat)"
+    # RAM yetersizse (mod ve oyuncu sayısına göre) açılırken uyar; Uyarılar süzgecinde görünür
+    $ramRec = [SyHost.RamAdvisor]::Recommend([int]$ModCount, [int](ShownMax))
+    if ([SyHost.RamAdvisor]::Level([int]$p.ramMax, $ramRec) -eq 'low') { Add-Log warn (L 'RAM yetersiz olabilir: {0} mod ve {1} oyuncu için en az {2} GB önerilir, paket {3} GB. F3 ile paketi yükselt.' $ModCount (ShownMax) $ramRec $p.ramMax) }
     $script:S = New-Object SyHost.Server
     try { $S.Start($java, $jargs, $Cur.klasor) } catch { Add-Log error (L 'Sunucu başlatılamadı: {0}' $_.Exception.Message); return }
     [SyHost.CloseGuard]::Current = $S
@@ -811,14 +847,25 @@ $LineRx = [regex]'^\[(\d\d:\d\d:\d\d)\] \[(.+?)/([A-Z]+)\] \[(.*?)\]: ?(.*)$'
 $LineRx2 = [regex]'^\[(\d\d:\d\d:\d\d)\] \[(.+?)/([A-Z]+)\]: ?(.*)$'
 function Add-ServerLine([string]$raw) {
     $raw = $AnsiRx.Replace($raw, '')
+    $prefixed = $true
     $m = $LineRx.Match($raw)
     if ($m.Success) { $t = $m.Groups[1].Value; $lvl = $m.Groups[3].Value; $msg = $m.Groups[5].Value }
     else {
         $m2 = $LineRx2.Match($raw)
         if ($m2.Success) { $t = $m2.Groups[1].Value; $lvl = $m2.Groups[3].Value; $msg = $m2.Groups[4].Value }
-        else { $t = $null; $lvl = if ($raw.StartsWith('[STDERR]')) { 'ERROR' } else { 'INFO' }; $msg = $raw }
+        else { $t = $null; $lvl = if ($raw.StartsWith('[STDERR]')) { 'ERROR' } else { 'INFO' }; $msg = $raw; $prefixed = $false }
     }
     $kind = switch ($lvl) { 'WARN' { 'warn' } 'ERROR' { 'error' } 'FATAL' { 'error' } default { 'info' } }
+    # Yığın izi satırları ("at ...", "Caused by: ...") ayrı hata sayılmaz: önceki hatanın ayrıntısına eklenir
+    if ($prefixed) { $script:LastSrv = $null }
+    else {
+        $body = if ($msg.StartsWith('[STDERR]', [StringComparison]::Ordinal)) { $msg.Substring(8) } else { $msg }
+        if ([SyHost.LogDoctor]::IsStackLine($body) -and $LastSrv -and ($LastSrv.K -ceq 'warn' -or $LastSrv.K -ceq 'error')) {
+            $kind = 'info'
+            if ($null -eq $LastSrv.D) { $LastSrv.D = New-Object System.Collections.Generic.List[string] }
+            if ($LastSrv.D.Count -lt 60) { $LastSrv.D.Add($body.TrimEnd()) }
+        }
+    }
 
     if ($Status -eq 'BASLIYOR') {
         if ($Stage -lt 2) { $script:Stage = 2 }
@@ -850,6 +897,8 @@ function Add-ServerLine([string]$raw) {
     elseif ($msg -match '^Stopping the server') { $script:Status = 'DURUYOR'; $script:StopRequested = $true }
     $vis = ($kind -in 'join', 'leave', 'chat', 'ok') -or ($kind -eq 'error' -and $Status -eq 'ACIK') -or ((Get-Date) -lt $ReplyUntil)
     Add-Log $kind $msg $t $vis
+    if ($prefixed) { $script:LastSrv = $LastAdded }
+    elseif ($LastSrv -and ($kind -ceq 'warn' -or $kind -ceq 'error')) { $script:LastSrv = $LastAdded }   # önekli olmayan hata satırı (ör. [STDERR]): sonraki yığın izi ona eklenir
 }
 
 # ---------- Ekranlar arası geçiş ----------
@@ -1040,7 +1089,8 @@ $Prof = $null; $ProfSrv = $null; $SrvMax = 0
 function ShownMax { if ($SrvMax -gt 0) { $SrvMax } else { $MaxPlayers } }
 $DiffName = @{ peaceful = 'Barışçıl'; easy = 'Kolay'; normal = 'Normal'; hard = 'Zor' }
 $ModeName = @{ survival = 'Hayatta kalma'; creative = 'Yaratıcı'; adventure = 'Macera' }
-$ProfLabels = @('Açıklama 1. satır', 'Açıklama 2. satır', 'Hazır açıklama', 'Simge', 'Online mod', 'Maks. oyuncu', 'Beyaz liste', 'Zorluk', 'Oyun modu', 'PvP', 'Görüş mesafesi')
+$ProfLabels = @('Açıklama 1. satır', 'Açıklama 2. satır', 'Hazır açıklama', 'Simge', 'Online mod', 'Maks. oyuncu', 'Beyaz liste', 'Zorluk', 'Oyun modu', 'PvP', 'Görüş mesafesi',
+    'Dünya', 'Hayvan üremesi', 'Canavar üremesi', 'Köylü üremesi', 'Komut blokları', 'Uçma izni', 'Nether', 'Yapılar', 'Spawn koruması', 'Boşken kapat', "Boşta RAM'i geri ver")
 function Read-MaxPlayers([string]$dir) {
     try { $p = [SyHost.ServerProps]::Read([IO.Path]::Combine([string]$dir, 'server.properties')); $n = 0; if ($p.ContainsKey('max-players') -and [int]::TryParse($p['max-players'].Trim(), [ref]$n)) { $n } else { 0 } } catch { 0 }
 }
@@ -1050,6 +1100,8 @@ function Open-Profile($srv, [string]$ret) {
     $script:ProfSrv = $srv
     $script:Prof = [SyHost.ProfileState]::Load([string]$srv.klasor, [string]$srv.ad)
     $Prof.Return = $ret
+    $Prof.IdleMin = $(if ($srv.bosKapat) { [int]$srv.bosKapat } else { 0 })
+    $Prof.RamBack = ($srv.ramGeri -ne $false)
     $script:Screen = 'profile'
     Reset-Frame
 }
@@ -1060,6 +1112,12 @@ function Exit-Profile {
     if ($TestFrame) { $p.SyncMotd(); $saved = $p.Changes.Count -gt 0 }
     else {
         try { $saved = $p.Save() } catch { Prof-Note 'error' (L 'Kaydedilemedi: {0}' $_.Exception.Message); return }
+        # Sunucu ayarları (sunucular.json): boşken kapat, boşta RAM'i geri ver
+        if ($p.ExtraDirty -and $ProfSrv) {
+            $ProfSrv | Add-Member -NotePropertyName bosKapat -NotePropertyValue $(if ($p.IdleMin -gt 0) { [int]$p.IdleMin } else { $null }) -Force
+            $ProfSrv | Add-Member -NotePropertyName ramGeri -NotePropertyValue $(if ($p.RamBack) { $null } else { $false }) -Force
+            Save-Servers; $p.ExtraDirty = $false; $saved = $true
+        }
     }
     if ($p.Return -eq 'server' -and -not $TestFrame) { $script:SrvMax = Read-MaxPlayers $Cur.klasor }
     if ($p.Restart -and (Prof-Running)) { $p.Mode = 'sor'; return }
@@ -1213,6 +1271,21 @@ function Prof-Value([string]$f, [bool]$sel) {
         'mod' { $v = $p.Get('gamemode', 'survival').Trim().ToLowerInvariant(); return $c.text + $(if ($ModeName.ContainsKey($v)) { L $ModeName[$v] } else { $v }) + $R + $arrows }
         'pvp' { return (Prof-OnOff $p.Bool('pvp', $true)) + $arrows }
         'gorus' { return $c.text + (L '{0} chunk' $p.Int('view-distance', 10)) + $R + $arrows }
+        'dunya' {
+            $seed = $p.Get('level-seed', '').Trim()
+            $type = $p.Get('level-type', 'minecraft:normal').Trim()
+            return $c.text + (L 'Tohum: ') + $R + $(if ($seed.Length -gt 0) { $c.text + $seed } else { $c.dim + (L 'rastgele') }) + $R + $c.dark + '  ·  ' + $R + $c.text + (L 'Tür: ') + $R + $c.text + $type.Replace('minecraft:', '') + $R + $c.dim + (L '   (değişmez)') + $R
+        }
+        'hayvan' { return (Prof-OnOff $p.Bool('spawn-animals', $true)) + $arrows }
+        'canavar' { return (Prof-OnOff $p.Bool('spawn-monsters', $true)) + $arrows }
+        'koylu' { return (Prof-OnOff $p.Bool('spawn-npcs', $true)) + $arrows }
+        'komutblok' { return (Prof-OnOff $p.Bool('enable-command-block', $false)) + $arrows }
+        'ucma' { return (Prof-OnOff $p.Bool('allow-flight', $false)) + $arrows }
+        'nether' { return (Prof-OnOff $p.Bool('allow-nether', $true)) + $arrows }
+        'yapilar' { return (Prof-OnOff $p.Bool('generate-structures', $true)) + $arrows }
+        'koruma' { return $c.text + (L '{0} blok' $p.Int('spawn-protection', 16)) + $R + $arrows }
+        'bosKapat' { return $(if ($p.IdleMin -gt 0) { $c.green + $Bo + (L '{0} dk sonra kapat' $p.IdleMin) } else { $c.dim + $Bo + (Up (L 'kapalı')) }) + $R + $arrows }
+        'ramGeri' { return (Prof-OnOff $p.RamBack) + $arrows }
     }
     ''
 }
@@ -1236,6 +1309,17 @@ function Prof-Help([string]$f) {
         'mod' { $l.Add((L 'Yeni giren oyuncuların oyun modu.')) }
         'pvp' { $l.Add((L 'Kapalıysa oyuncular birbirine zarar veremez.')) }
         'gorus' { $l.Add((L 'Oyuncuların ne kadar uzağı görebileceği. Yüksek değer bilgisayarı yorar.')) }
+        'dunya' { $l.Add((L 'Tohum ve dünya türü sadece dünya ilk oluşturulurken geçerlidir; sonradan değişmez. Yeni dünyada farklı bir tohum için sunucuyu yeniden kur.')) }
+        'hayvan' { $l.Add((L 'Kapalıysa inek, koyun gibi hayvanlar doğmaz.')) }
+        'canavar' { $l.Add((L 'Kapalıysa zombi, creeper gibi canavarlar doğmaz.')) }
+        'koylu' { $l.Add((L 'Kapalıysa yeni köylüler ve gezgin tüccar doğmaz.')) }
+        'komutblok' { $l.Add((L 'Açıksa komut blokları çalışır. Bazı mod paketleri bunu ister.')) }
+        'ucma' { $l.Add((L 'Kapalıysa uçma modları olmadan havada kalan oyuncular atılır. Modlu uçma (jetpack, elytra) için açık bırak.')) }
+        'nether' { $l.Add((L 'Kapalıysa Nether portalları çalışmaz.')) }
+        'yapilar' { $l.Add((L 'Kapalıysa yeni açılan bölgelerde köy, kale gibi yapılar oluşmaz. Mevcut bölgeler değişmez.')) }
+        'koruma' { $l.Add((L 'Başlangıç noktasının çevresinde (blok) sadece yöneticiler inşa edebilir. 0 = kapalı.')) }
+        'bosKapat' { $l.Add((L "Kimse yokken bu süre dolunca sunucu kendiliğinden kapanır, RAM boşalır. Kapanınca arkadaşların giremez; SyHost'ta 'baslat' yaz.")) }
+        'ramGeri' { $l.Add((L 'Açıksa sunucu sakinken kullanılmayan RAM Windows''a geri verilir. Yeniden başlatınca geçerli olur.')) }
     }
     , $l
 }
@@ -1287,19 +1371,32 @@ function Render-Profile([int]$W, [int]$H) {
         $rows.Add('')
         $rows.Add('  ' + (Pill '240;240;240' '18;18;20' 'Enter') + $c.text + (L ' Şimdi yeniden başlat   ') + $R + (Pill '50;50;56' '235;235;235' 'Esc') + $c.text + (L ' Sonra') + $R)
     } else {
-        $rows.Add((Rule (L 'AYARLAR') $W))
-        $rows.Add('')
+        # Ayar listesi pencereye sığmazsa seçili satırın çevresi görünür; ▲ ▼ başka satırların olduğunu gösterir
+        $helpRows = New-Object System.Collections.Generic.List[string]
+        foreach ($hl in (Prof-Help $p.FieldKey)) { foreach ($wl in (WordWrap $hl ($W - 6))) { $helpRows.Add('  ' + $c.dim + $wl + $R) } }
+        $noteN = if ($p.Note) { 2 } else { 0 }
+        $avail = $H - 2 - $rows.Count - 2 - 1 - $helpRows.Count - $noteN
         $fields = [SyHost.ProfileState]::Fields
+        $entries = New-Object System.Collections.Generic.List[object]
         for ($i = 0; $i -lt $fields.Length; $i++) {
             $sel = ($i -eq $p.Field)
             $f = $fields[$i]
             $label = L $ProfLabels[$i]
             $lc = if ($f -eq 'online' -and -not $online) { $c.yellow } elseif ($sel) { $Bo + $c.text } else { $c.soft }
-            $rows.Add('  ' + $(if ($sel) { $c.brass + $Bo + '❯ ' } else { '  ' }) + $R + $lc + $label + $R + (' ' * [Math]::Max(1, 22 - (VLen $label))) + (Prof-Value $f $sel))
-            if ($i -eq 1 -or $i -eq 3 -or $i -eq 6) { $rows.Add('') }
+            $entries.Add([pscustomobject]@{ Idx = $i; Line = ('  ' + $(if ($sel) { $c.brass + $Bo + '❯ ' } else { '  ' }) + $R + $lc + $label + $R + (' ' * [Math]::Max(1, 22 - (VLen $label))) + (Prof-Value $f $sel)) })
+            if ($i -eq 1 -or $i -eq 3 -or $i -eq 6 -or $i -eq 10 -or $i -eq 19) { $entries.Add([pscustomobject]@{ Idx = -1; Line = '' }) }
         }
+        $selPos = 0
+        for ($i = 0; $i -lt $entries.Count; $i++) { if ($entries[$i].Idx -eq $p.Field) { $selPos = $i; break } }
+        $total = $entries.Count
+        $vis = [Math]::Max(5, [Math]::Min($total, $avail))
+        $start = if ($total -le $vis) { 0 } else { [Math]::Max(0, [Math]::Min($selPos - [int][Math]::Floor($vis / 2), $total - $vis)) }
+        $more = $(if ($start -gt 0) { ' ▲' } else { '' }) + $(if ($start + $vis -lt $total) { ' ▼' } else { '' })
+        $rows.Add((Rule (L 'AYARLAR') $W $(if ($more.Length -gt 0) { $c.dim + $more + ' ' + $R } else { '' })))
         $rows.Add('')
-        foreach ($hl in (Prof-Help $p.FieldKey)) { foreach ($wl in (WordWrap $hl ($W - 6))) { $rows.Add('  ' + $c.dim + $wl + $R) } }
+        for ($i = $start; $i -lt [Math]::Min($total, $start + $vis); $i++) { $rows.Add($entries[$i].Line) }
+        $rows.Add('')
+        foreach ($hr in $helpRows) { $rows.Add($hr) }
     }
     if ($p.Note) {
         $rows.Add('')
@@ -1338,7 +1435,7 @@ function Run-Command([string]$line) {
                 $d = [SyHost.Cmds]::Find(($arg.Trim() -split '\s+')[0])
                 if ($d) { Add-Log panel ((Get-CmdUsageLine $d) + '  —  ' + (L $d.Desc)) }
                 else { Add-Log warn (L "Böyle bir komut yok: '{0}'  (tüm komutlar: {1})" $arg.Trim() (Cmd 'komutlar')) }
-            } else { $script:Mode = 'help' }
+            } else { if ($UiMode -eq 'kucuk') { Set-UiMode 'buyuk' }; $script:Mode = 'help' }
             break
         }
         { $_ -in 'komutlar', 'commands' } { $script:Mode = 'komutlar'; $script:CmdPage = 0; break }
@@ -1351,7 +1448,7 @@ function Run-Command([string]$line) {
         { $_ -in 'baslat', 'start' } { Start-Server; break }
         { $_ -in 'durdur', 'stop' } { if ($AutoRestartAt) { $script:AutoRestartAt = $null; Add-Log ok (L 'Otomatik yeniden başlatma iptal edildi.') } else { Stop-Server $null }; break }
         { $_ -in 'yeniden', 'restart' } { Add-Log panel (L 'Yeniden başlatılıyor...'); Stop-Server 'restart'; break }
-        { $_ -in 'paket', 'pack' } { if ($arg) { Set-Pack $arg } else { $script:Mode = 'paket' }; break }
+        { $_ -in 'paket', 'pack' } { if ($arg) { Set-Pack $arg } else { if ($UiMode -eq 'kucuk') { Set-UiMode 'buyuk' }; $script:Mode = 'paket' }; break }
         { $_ -in 'yedek', 'backup' } { Start-Backup; break }
         { $_ -in 'oyuncular', 'players', 'list' } { if ($S -and $S.Running) { $script:ReplyUntil = (Get-Date).AddSeconds(2); $S.Send('list') } else { Add-Log warn (L 'Sunucu kapalı.') }; break }
         { $_ -in 'adres', 'address' } {
@@ -1458,8 +1555,11 @@ function Get-SuggestRows([int]$W, $s) {
         $head += $c.dark + '  ·  ' + $R + $c.soft + (L $d.Desc) + $R
         $rows.Add($head)
     }
-    $first = [Math]::Max(0, [Math]::Min($sel - ($SugMax - 1), $n - $SugMax))
-    $last = [Math]::Min($n, $first + $SugMax)
+    # Küçük modda (54x15) kutu en çok 4 satır: kullanım + 3 öneri (ya da 3 öneri + "… n öneri daha")
+    $mini = ($UiMode -eq 'kucuk')
+    $sugMax = if ($mini) { 3 } else { $SugMax }
+    $first = [Math]::Max(0, [Math]::Min($sel - ($sugMax - 1), $n - $sugMax))
+    $last = [Math]::Min($n, $first + $sugMax)
     for ($i = $first; $i -lt $last; $i++) {
         $isSel = ($i -eq $sel)
         $line = $(if ($isSel) { $c.brass + $Bo + '› ' } else { '  ' }) + $R + $(if ($isSel) { $Bo + $c.text } else { $c.soft }) + $s.Items[$i] + $R
@@ -1470,7 +1570,7 @@ function Get-SuggestRows([int]$W, $s) {
         }
         $rows.Add($line)
     }
-    if ($n -gt $last - $first) { $rows.Add($c.dark + (L '  … {0} öneri daha (↑ ↓)' ($n - ($last - $first))) + $R) }
+    if ($n -gt $last - $first -and (-not $mini -or $rows.Count -lt 4)) { $rows.Add($c.dark + (L '  … {0} öneri daha (↑ ↓)' ($n - ($last - $first))) + $R) }
     if ($rows.Count -eq 0) { return , $rows }
     $boxW = 0
     foreach ($row in $rows) { $boxW = [Math]::Max($boxW, (VLen $row)) }
@@ -1485,7 +1585,9 @@ function Get-SuggestRows([int]$W, $s) {
 }
 # Giriş satırı için öneriler (büyük modda, konsol ya da yardım açıkken); yoksa $null
 function Get-InputSuggest {
-    if ($UiMode -ne 'buyuk' -or $Mode -notin 'log', 'help' -or $InputText.Length -eq 0) { return $null }
+    # Büyük modda konsol ya da yardım açıkken; küçük modda yalnızca konsol açıkken (3 öneri)
+    if ($UiMode -notin 'buyuk', 'kucuk' -or $Mode -notin 'log', 'help' -or $InputText.Length -eq 0) { return $null }
+    if ($UiMode -eq 'kucuk' -and $Mode -ne 'log') { return $null }
     $s = Get-CurSuggest $InputText
     if ($null -eq $s -or ($s.Items.Count -eq 0 -and -not $s.ArgMode)) { return $null }
     $s
@@ -1581,6 +1683,9 @@ function Handle-KeyCore([ConsoleKeyInfo]$k) {
             'Escape' { $script:Mode = 'log'; return }
         }
     }
+    # Süzgeç tuşları (Ctrl+1/2/3, F8) ve hata ayrıntısı (Ctrl+E); hata panelindeyken ← → Esc
+    if (Handle-FilterKey $k $ctrl) { return }
+    if ($Mode -eq 'hata' -and (Handle-ProblemKey $k)) { return }
     if ($UiMode -eq 'kucuk' -and $k.Key -in 'F1', 'F3') { Set-UiMode 'buyuk' }
     switch ($k.Key) {
         'F1' { $script:Mode = if ($Mode -eq 'help') { 'log' } else { 'help' }; return }
@@ -1604,7 +1709,7 @@ function Handle-KeyCore([ConsoleKeyInfo]$k) {
     if ($ctrl -and $k.Key -eq 'C') { $script:InputText = ''; $script:SugSel = 0; $script:TabBase = $null; return }
     if ($ctrl -and $k.Key -eq 'L') { $Log.Clear(); $script:Scroll = 0; return }
     if ($k.KeyChar -and [int]$k.KeyChar -ge 32) {
-        if ($Mode -eq 'help' -or $Mode -eq 'komutlar') { $script:Mode = 'log' }
+        if ($Mode -eq 'help' -or $Mode -eq 'komutlar' -or $Mode -eq 'hata') { $script:Mode = 'log' }
         if ($InputText.Length -lt 240) { $script:InputText += $k.KeyChar }
         $script:SugSel = 0; $script:TabBase = $null
     }
@@ -2411,23 +2516,150 @@ function Render-Header([int]$W) {
     , $rows
 }
 
+# ---------- Konsol süzgeç çubuğu: [● Genel] [● Uyarı 3] [● Hata 1] (kapalı olan ○ ve soluk) — C#: FilterBar ----------
+function Get-FilterBar {
+    $pc = Get-ProblemCounts
+    $parts = New-Object System.Collections.Generic.List[string]
+    foreach ($f in @(@(1, 'Genel', $c.green, 0), @(2, 'Uyarı', $Badge.warn[1], $pc[0]), @(4, 'Hata', $Badge.error[1], $pc[1]))) {
+        $on = ($FilterMask -band $f[0]) -ne 0
+        $parts.Add($c.dark + '[' + $R + $(if ($on) { $f[2] + '●' } else { $c.dark + '○' }) + ' ' + $(if ($on) { $c.text } else { $c.dim }) + (L $f[1]) + $(if ($f[3] -gt 0) { ' ' + $f[3] } else { '' }) + $R + $c.dark + ']' + $R)
+    }
+    ' ' + ($parts -join ' ') + ' '
+}
+# Küçük modun üst şeridindeki sayaç: ▲2 ◆1 (hiç yoksa boş) — C#: MiniCounters
+function Get-MiniCounters {
+    $pc = Get-ProblemCounts; $s = ''
+    if ($pc[0] -gt 0) { $s += $Badge.warn[1] + '▲' + $pc[0] + $R + ' ' }
+    if ($pc[1] -gt 0) { $s += $Badge.error[1] + '◆' + $pc[1] + $R + ' ' }
+    $s
+}
+# ---------- Uyarı / hata ayrıntısı, süzgeç tuşları (C#: App.Problems.cs) ----------
+# Ctrl+E / F8 (küçük mod): son uyarı ve hataların tam ayrıntısını aç ya da kapat
+function Toggle-Problem {
+    if ($Mode -eq 'hata') { $script:Mode = if ($ErrPrevMode -eq 'hata') { 'log' } else { $ErrPrevMode }; return }
+    $script:ErrPrevMode = if ($Mode -eq 'log' -or $Mode -eq 'help') { $Mode } else { 'log' }
+    $script:ErrSel = 0; $script:Mode = 'hata'
+}
+# Süzgeç tuşları: Ctrl+1/2/3 aç-kapa, F8 (büyük mod) hazır kombinasyonlar. Tuş işlendiyse $true
+function Handle-FilterKey([ConsoleKeyInfo]$k, [bool]$ctrl) {
+    if ($ctrl -and $k.Key -eq 'E') { Toggle-Problem; return $true }
+    $bit = 0
+    if ($ctrl -and $k.Key -eq 'D1') { $bit = 1 } elseif ($ctrl -and $k.Key -eq 'D2') { $bit = 2 } elseif ($ctrl -and $k.Key -eq 'D3') { $bit = 4 }
+    if ($bit) { $script:FilterMask = [SyHost.ConsoleView]::Toggle($FilterMask, $bit); $script:Scroll = 0; return $true }
+    if ($k.Key -eq 'F8') {
+        if ($UiMode -eq 'kucuk') { Toggle-Problem } else { $script:FilterMask = [SyHost.ConsoleView]::Cycle($FilterMask); $script:Scroll = 0 }
+        return $true
+    }
+    $false
+}
+# Hata panelindeyken tuşlar: ← → kayıt değiştirir, Esc kapatır
+function Handle-ProblemKey([ConsoleKeyInfo]$k) {
+    switch ($k.Key) {
+        { $_ -in 'LeftArrow', 'PageUp' } { $script:ErrSel++; return $true }
+        { $_ -in 'RightArrow', 'PageDown' } { $script:ErrSel = [Math]::Max(0, $ErrSel - 1); return $true }
+        'Home' { $script:ErrSel = 0; return $true }
+        'Escape' { Toggle-Problem; return $true }
+    }
+    $false
+}
+# Boşken kapat: kimse yokken ayarlanan süre dolunca sunucu kapanır (sunucu ayarı, F7) — C#: CheckIdleClose
+function Check-IdleClose($now) {
+    $idleMin = if ($Cur -and $Cur.bosKapat) { [int]$Cur.bosKapat } else { 0 }
+    $ok = ($idleMin -gt 0 -and $Status -eq 'ACIK' -and $Players.Count -eq 0 -and -not $BackupStage -and $Mode -ne 'closing')
+    if (-not $ok) { $script:IdleSince = $null; $script:IdleWarned = $false; return }
+    if ($null -eq $IdleSince) { $script:IdleSince = $now }
+    $left = $idleMin * 60 - ($now - $IdleSince).TotalSeconds
+    if ($left -le 0) {
+        $script:IdleSince = $null; $script:IdleWarned = $false
+        Add-Log panel (L '{0} dk boyunca kimse girmedi, sunucu kapatılıyor. (Yeniden açmak için: {1})' $idleMin (Cmd 'baslat'))
+        Stop-Server $null
+    } elseif ($left -le 60 -and -not $IdleWarned -and $idleMin -gt 1) {
+        $script:IdleWarned = $true
+        Add-Log panel (L 'Kimse yok: 1 dk içinde sunucu kapanacak. Biri girerse iptal olur.')
+    }
+}
+# Büyük modda gövde, küçük modda olay alanının yerine geçer
+function Render-Problem([int]$W, [int]$H) {
+    $rows = New-Object System.Collections.Generic.List[string]
+    $list = Get-ProblemEntries
+    $tw = [Math]::Max(10, $W - 4)
+    if ($list.Count -eq 0) {
+        $rows.Add('')
+        $rows.Add('  ' + $c.dim + (L 'Kayıtlı uyarı ya da hata yok.') + $R)
+    } else {
+        $script:ErrSel = [Math]::Max(0, [Math]::Min($ErrSel, $list.Count - 1))
+        $en = $list[$ErrSel]
+        $bd = $Badge[$en.K]
+        $rows.Add(' ' + $bd[1] + $Bo + ' ' + $bd[0] + $R + $c.dark + '  ' + $en.T + $R + $c.dim + '  ' + ($ErrSel + 1) + '/' + $list.Count + $(if ($en.N -gt 1) { '  ×' + $en.N } else { '' }) + $R)
+        $hint = [SyHost.LogDoctor]::Explain([string]$en.K, [string]$en.M)
+        if ($hint) {
+            foreach ($l in [SyHost.ConsoleView]::Wrap((L $hint.Title), $tw)) { $rows.Add('  ' + $Bo + $c.text + $l + $R) }
+            foreach ($l in [SyHost.ConsoleView]::Wrap('└ ' + (L 'Ne yapmalı: ') + (L $hint.Tip), $tw)) { $rows.Add('  ' + $c.brass + $l + $R) }
+        }
+        $rows.Add('  ' + $c.dark + '── ' + $R + $c.dim + (L 'sunucunun yazdığı satır') + $c.dark + ' ──' + $R)
+        foreach ($l in [SyHost.ConsoleView]::Wrap([string]$en.M, $tw)) { $rows.Add('  ' + $bd[2] + $l + $R) }
+        if ($en.D -and $en.D.Count -gt 0) {
+            $shown = 0
+            foreach ($d in $en.D) {
+                if ($rows.Count -ge $H - 2) { break }
+                foreach ($l in (Split-ByWidth ($d.Replace("`t", '  ')) $tw)) { if ($rows.Count -lt $H - 2) { $rows.Add('  ' + $c.dim + $l + $R) } }
+                $shown++
+            }
+            if ($shown -lt $en.D.Count) { $rows.Add('  ' + $c.dark + (L '… {0} satır daha' ($en.D.Count - $shown)) + $R) }
+        }
+    }
+    while ($rows.Count -gt $H - 1 -and $rows.Count -gt 0) { $rows.RemoveAt($rows.Count - 1) }
+    while ($rows.Count -lt $H - 1) { $rows.Add('') }
+    $rows.Add('  ' + (Key '← →' (L 'önceki / sonraki')) + (Key 'Esc' (L 'kapat')))
+    , $rows
+}
+# Küçük modda komut listesi: yalnızca komut ve kullanımı (açıklamalar büyük modda)
+function Render-CommandsMini([int]$W, [int]$H) {
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($d in [SyHost.Cmds]::All) {
+        $left = ' ' + $c.brass + $d.Name($LangCode) + $R
+        foreach ($u in $d.Usage) { $left += ' ' + $c.dim + (L $u) + $R }
+        $lines.Add($left)
+    }
+    $per = [Math]::Max(1, $H - 2)
+    $pages = [Math]::Max(1, [int][Math]::Floor(($lines.Count + $per - 1) / $per))
+    $script:CmdPage = [Math]::Max(0, [Math]::Min($CmdPage, $pages - 1))
+    $rows = New-Object System.Collections.Generic.List[string]
+    $rows.Add(' ' + $Bo + $c.brass + (L 'TÜM KOMUTLAR') + $R + $c.dim + '  ' + ($CmdPage + 1) + '/' + $pages + $R)
+    for ($i = $CmdPage * $per; $i -lt [Math]::Min($lines.Count, ($CmdPage + 1) * $per); $i++) { $rows.Add($lines[$i]) }
+    while ($rows.Count -lt $H - 1) { $rows.Add('') }
+    $rows.Add(' ' + (Key '← →' (L 'sayfa')) + (Key 'Esc' (L 'kapat')))
+    while ($rows.Count -gt $H) { $rows.RemoveAt($rows.Count - 1) }
+    , $rows
+}
+
 function Render-Log([int]$W, [int]$H) {
     $rows = New-Object System.Collections.Generic.List[string]
     $bw = $BadgeW; $pre = 12 + $bw; $avail = [Math]::Max(10, $W - $pre - 1)   # rozet sütunu dilin en geniş rozeti kadar (Japonca 8)
     $idx = $Log.Count - 1; $skip = $Scroll
-    while ($idx -ge 0 -and $skip -gt 0) { if ($Detail -or $Log[$idx].V) { $skip-- }; $idx-- }
+    while ($idx -ge 0 -and $skip -gt 0) { if (Test-LogShows $Log[$idx]) { $skip-- }; $idx-- }
     while ($idx -ge 0 -and $rows.Count -lt $H) {
         $en = $Log[$idx]
-        if (-not $Detail -and -not $en.V) { $idx--; continue }
+        if (-not (Test-LogShows $en)) { $idx--; continue }
         $bd = $Badge[$en.K]; if (-not $bd) { $bd = $Badge.info }
-        $msg = $en.M; $chunks = New-Object System.Collections.Generic.List[string]
+        # Bilinen uyarı/hata: sade cümle + "ne yapmalı" ipucu (F5 açıkken ham satır görünür)
+        $hint = if ($Detail) { $null } else { [SyHost.LogDoctor]::Explain([string]$en.K, [string]$en.M) }
+        $msg = if ($hint) { L $hint.Title } else { $en.M }
+        if ($en.N -gt 1) { $msg += '  ×' + $en.N }
+        $chunks = New-Object System.Collections.Generic.List[string]
         if ($msg.Length -eq 0) { $chunks.Add('') }
+        elseif ($hint) { $chunks = [SyHost.ConsoleView]::Wrap($msg, $avail) }
         else { $chunks = Split-ByWidth $msg $avail }   # ekran genişliğine göre (geniş karakter 2 sütun)
-        for ($j = $chunks.Count - 1; $j -ge 0; $j--) {
+        $block = New-Object System.Collections.Generic.List[string]
+        for ($j = 0; $j -lt $chunks.Count; $j++) {
             if ($j -eq 0) { $head = $c.dark + $en.T + ' ' + $R + $bd[1] + $Bo + $bd[0] + (' ' * [Math]::Max(0, $bw - (VLen $bd[0]))) + $R + $c.dark + ' │ ' + $R }
             else { $head = (' ' * (9 + $bw)) + $c.dark + ' │ ' + $R }
-            $rows.Insert(0, $head + $bd[2] + $chunks[$j] + $R)
+            $block.Add($head + $bd[2] + $chunks[$j] + $R)
         }
+        if ($hint) {
+            foreach ($tl in [SyHost.ConsoleView]::Wrap('└ ' + (L 'Ne yapmalı: ') + (L $hint.Tip), $avail)) { $block.Add((' ' * (9 + $bw)) + $c.dark + ' │ ' + $R + $c.dim + $tl + $R) }
+        }
+        $rows.InsertRange(0, $block)
         $idx--
     }
     while ($rows.Count -gt $H -and $rows.Count -gt 0) { $rows.RemoveAt(0) }
@@ -2458,6 +2690,7 @@ function Render-Help([int]$W, [int]$H) {
         ($hd + (L '6) Diğer') + $R),
         ($d + '   ' + (L '{0} dünyayı yedekler (zaten 3 saatte bir kendiliğinden)   F5 tüm teknik kayıtları gösterir' ($k + (Cmd 'yedek') + $R + $d)) + $R),
         ($d + '   ' + (L '{0} isim yönetici yapar, {1} isim yöneticiliği geri alır.' ($k + 'op' + $R + $d) ($k + 'unop' + $R + $d)) + $R),
+        ($d + '   ' + (L 'Süzgeç: Ctrl+1 Genel · Ctrl+2 Uyarılar · Ctrl+3 Hatalar · F8 kombinasyon · Ctrl+E ayrıntı') + $R),
         ($d + '   ' + (L 'Kısa komutlar: {0} (oyuncu yazmazsan herkese)' ($k + (Help-Qol) + $R + $d)) + $R),
         ($d + '   ' + (L 'Oyun komutlarını direkt yaz: kick isim  say mesaj  time set day') + $R),
         ($d + '   ' + (L 'Mod paketinin yeni sürümü için: {0}' ($k + (Cmd 'guncelle') + $R + $d)) + $R),
@@ -2557,9 +2790,15 @@ function Render-Mini([int]$W, [int]$H) {
     $up = if ($StartTime -and $running) { Fmt-Dur ((Get-Date) - $StartTime) } else { '--:--:--' }
     $pin = if ($Win.ustte) { $c.brass + '■' } else { $c.dark + '□' }
     $left = Get-StatusStrip -Short
-    $right = $c.text + $up + $R + ' ' + $pin + $R
+    $right = (Get-MiniCounters) + $c.text + $up + $R + ' ' + $pin + $R
     $rows.Add($left + (' ' * [Math]::Max(1, $W - (VLen $left) - (VLen $right))) + $right)
     $rows.Add($c.dark + ('─' * $W) + $R)
+    # Uyarı/hata ayrıntısı ve komut listesi: durum şeridinin altında tüm gövdenin yerine geçer
+    if ($Mode -eq 'hata' -or $Mode -eq 'komutlar') {
+        $pb = if ($Mode -eq 'hata') { Render-Problem $W ($H - 2) } else { Render-CommandsMini $W ($H - 2) }
+        foreach ($l in $pb) { $rows.Add($l) }
+        return , $rows
+    }
     $plist = if ($Players.Count) { $c.text + ($Players -join ', ') } else { $c.dim + (L 'kimse yok') }
     $rows.Add($Bo + $c.brass + $Cur.ad + $R + $c.dark + '  ·  ' + $R + $c.soft + (L 'Oyuncu ') + $R + $Bo + $c.text + "$($Players.Count)/$(ShownMax)  " + $R + $plist + $R)
     $ramMax = if ($running) { $LoadedRamMax } else { $p.ramMax }
@@ -2579,16 +2818,37 @@ function Render-Mini([int]$W, [int]$H) {
         return , $rows
     }
     $ev = New-Object System.Collections.Generic.List[string]
+    $tw = [Math]::Max(8, $W - 8)   # "SS:dd " (6) + işaret "▲ " (2) sütunundan sonra kalan genişlik
     for ($i = $Log.Count - 1; $i -ge 0 -and $ev.Count -lt $evH; $i--) {
         $en = $Log[$i]
-        if ($MiniKinds -notcontains $en.K) { continue }
+        $prob = ($en.K -ceq 'warn' -or $en.K -ceq 'error')
+        # Uyarı ve hatalar Genel / Uyarılar / Hatalar süzgecine uyar; diğerleri Genel süzgecine
+        if (($FilterMask -band [SyHost.ConsoleView]::Category([string]$en.K)) -eq 0) { continue }
+        if (-not $prob -and $MiniKinds -notcontains $en.K) { continue }
         $bd = $Badge[$en.K]
-        $ev.Insert(0, $c.dark + $en.T.Substring(0, 5) + ' ' + $R + $bd[2] + $en.M + $R)
+        if (-not $prob) { $ev.Insert(0, $c.dark + $en.T.Substring(0, 5) + ' ' + $R + $bd[2] + $en.M + $R); continue }
+        # Uyarı/hata: kesilmez, 2-3 satıra sarılır (bilinen durumda sade cümle, değilse ham satır)
+        $hint = [SyHost.LogDoctor]::Explain([string]$en.K, [string]$en.M)
+        $text = if ($hint) { L $hint.Title } else { [string]$en.M }
+        if ($en.N -gt 1) { $text += ' ×' + $en.N }
+        $parts = [SyHost.ConsoleView]::Wrap($text, $tw)
+        $max = if ($hint) { 2 } else { 3 }
+        $block = New-Object System.Collections.Generic.List[string]
+        for ($j = 0; $j -lt $parts.Count -and $j -lt $max; $j++) {
+            $part = $parts[$j]
+            if ($j -eq $max - 1 -and $parts.Count -gt $max) { $part = $part.Substring(0, [Math]::Max(0, $part.Length - 1)) + '…' }
+            $mark = if ($en.K -ceq 'warn') { '▲ ' } else { '◆ ' }
+            if ($j -eq 0) { $block.Add($c.dark + $en.T.Substring(0, 5) + ' ' + $R + $bd[1] + $mark + $R + $bd[2] + $part + $R) }
+            else { $block.Add('        ' + $bd[2] + $part + $R) }
+        }
+        $ev.InsertRange(0, $block)
     }
+    while ($ev.Count -gt $evH) { $ev.RemoveAt(0) }
     if ($ev.Count -eq 0) { $ev.Add($c.dim + (L 'henüz bir şey yok') + $R) }
     while ($ev.Count -lt $evH) { $ev.Add('') }
     foreach ($l in $ev) { $rows.Add($l) }
-    $rows.Add((Key 'F4' (L 'büyüt')) + (Key 'F2' (L 'gizle')) + (Key 'F6' (L 'üstte')) + $c.red + $Bo + 'F10' + $R + $c.dim + (L ' kapat') + $R)
+    $pc = Get-ProblemCounts
+    $rows.Add((Key 'F4' (L 'büyüt')) + (Key 'F2' (L 'gizle')) + (Key 'F6' (L 'üstte')) + $(if ($pc[0] + $pc[1] -gt 0) { Key 'F8' (L 'hata') } else { '' }) + $c.red + $Bo + 'F10' + $R + $c.dim + (L ' kapat') + $R)
     , $rows
 }
 
@@ -2601,14 +2861,15 @@ function Render-Server([int]$W, [int]$H) {
     $script:ShowLogo = ($H -ge 34 -and $W -ge 70)
     foreach ($hr in (Render-Header $W)) { $all.Add($hr) }
     $all.Add(' ' + (Get-StatusStrip))
-    $label = switch ($Mode) { 'help' { (L 'YARDIM') } 'paket' { (L 'PAKETLER') } 'komutlar' { (L 'KOMUTLAR') } 'kapat' { (L 'KAPAT') } 'closing' { (L 'KAPATILIYOR') } default { if ($Detail) { (L 'KONSOL · detaylı') } else { (L 'KONSOL · sade (önemli olaylar)') } } }
+    $label = switch ($Mode) { 'help' { (L 'YARDIM') } 'paket' { (L 'PAKETLER') } 'komutlar' { (L 'KOMUTLAR') } 'hata' { (L 'SORUN AYRINTISI') } 'kapat' { (L 'KAPAT') } 'closing' { (L 'KAPATILIYOR') } default { if ($Detail) { (L 'KONSOL · detaylı') } else { (L 'KONSOL · sade (önemli olaylar)') } } }
     $extra = if ($Mode -eq 'log' -and $Scroll -gt 0) { $c.yellow + (L ' ▲ {0} satır yukarıdasın · End ile en alta ' $Scroll) + $R } elseif ($BackupStage) { $c.brass + ' ' + (Spin) + (L ' yedek alınıyor... ') + $R } else { '' }
+    if ($Mode -eq 'log') { $extra += Get-FilterBar }
     $all.Add((Rule $label $W $extra))
     $bodyH = $H - $all.Count - 3
-    $body = switch ($Mode) { 'help' { Render-Help $W $bodyH } 'paket' { Render-Packs $W $bodyH } 'komutlar' { Render-Commands $W $bodyH } 'kapat' { Render-Confirm $W $bodyH } 'closing' { Render-Closing $W $bodyH } default { Render-Log $W $bodyH } }
+    $body = switch ($Mode) { 'help' { Render-Help $W $bodyH } 'paket' { Render-Packs $W $bodyH } 'komutlar' { Render-Commands $W $bodyH } 'hata' { Render-Problem $W $bodyH } 'kapat' { Render-Confirm $W $bodyH } 'closing' { Render-Closing $W $bodyH } default { Render-Log $W $bodyH } }
     foreach ($br2 in $body) { $all.Add($br2) }
     $all.Add($c.dark + ('─' * $W) + $R)
-    $all.Add(' ' + (Key 'F1' (L 'nasıl kullanılır')) + (Key 'F2' (L 'gizle')) + (Key 'F3' (L 'paket')) + (Key 'F4' (L 'küçük')) + (Key 'F5' (L 'detaylı konsol')) + (Key 'F7' (L 'profil')) + $c.dark + '│  ' + $R + (Pill '200;30;45' '255;255;255' (L 'F10 KAPAT')))
+    $all.Add(' ' + (Key 'F1' (L 'nasıl kullanılır')) + (Key 'F2' (L 'gizle')) + (Key 'F3' (L 'paket')) + (Key 'F4' (L 'küçük')) + (Key 'F5' (L 'detaylı konsol')) + (Key 'F7' (L 'profil')) + (Key 'F8' (L 'süzgeç')) + $c.dark + '│  ' + $R + (Pill '200;30;45' '255;255;255' (L 'F10 KAPAT')))
     , $all
 }
 
@@ -2889,8 +3150,15 @@ if ($TestFrame) {
             if (Test-ScnHas $TestSt 'afterClose') { $AfterClose = [string]$TestSt.afterClose }
             if (Test-ScnHas $TestSt 'inputText') { $InputText = [string]$TestSt.inputText }
             if (Test-ScnHas $TestSt 'winUstte') { $Win.ustte = [bool]$TestSt.winUstte }
+            if (Test-ScnHas $TestSt 'filterMask') { $FilterMask = [int]$TestSt.filterMask }
+            if (Test-ScnHas $TestSt 'errSel') { $ErrSel = [int]$TestSt.errSel }
             if (Test-ScnHas $TestSt 'log') {
-                foreach ($TestE in $TestSt.log) { $Log.Add([pscustomobject]@{ T = [string]$TestE.T; K = [string]$TestE.K; M = [string]$TestE.M; V = [bool]$TestE.V }) }
+                foreach ($TestE in $TestSt.log) {
+                    $TestLe = [pscustomobject]@{ T = [string]$TestE.T; K = [string]$TestE.K; M = [string]$TestE.M; V = [bool]$TestE.V; N = 1; D = $null }
+                    if (Test-ScnHas $TestE 'N') { $TestLe.N = [int]$TestE.N }
+                    if (Test-ScnHas $TestE 'D') { $TestLe.D = New-Object System.Collections.Generic.List[string]; foreach ($TestD in $TestE.D) { $TestLe.D.Add([string]$TestD) } }
+                    $Log.Add($TestLe)
+                }
             }
 
             # Sihirbaz
@@ -3147,11 +3415,15 @@ try {
         if ($Screen -eq 'server') {
             $autoH = [double]$Cfg.otomatikYedekSaat
             if ($autoH -gt 0 -and $Status -eq 'ACIK' -and -not $BackupStage -and ($now - $LastBackup).TotalHours -ge $autoH) { Add-Log panel (L 'Otomatik yedek zamanı.'); Start-Backup }
+            Check-IdleClose $now
         }
         Check-Install
 
         # Klavye
         if ([SyHost.Native]::Visible) { while ([Console]::KeyAvailable) { Handle-Key ([Console]::ReadKey($true)) } }
+
+        # Pencerenin bulanıklık/cam efektleri başka bir programca (ör. Windhawk) geri verilmiş olabilir: 2 sn'de bir kapat
+        if (-not $TestFrame -and [SyHost.Native]::Visible -and ($now - $LastGlass).TotalSeconds -ge 2) { $script:LastGlass = $now; [SyHost.Native]::ClearEffects() }
 
         # İstatistikler
         if (($now - $LastStat).TotalMilliseconds -ge 1000) {

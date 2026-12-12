@@ -171,6 +171,39 @@ static unsafe partial class Native
         if ((GetWindowLong(h, -20) & 0x80000) != 0) SetLayeredWindowAttributes(h, 0, 255, 2);
     }
 
+    // ---------- Pencere efektlerini kapat (Windhawk "Translucent Windows" gibi araçlara karşı) ----------
+    // Bu tür araçlar konsol penceresine (ConsoleWindowClass) başka süreçlerden de bulanıklık/acrylic uygular ve
+    // yeni bir program her açıldığında yeniden uygular: yazılar görünmez olur. Burada hepsi geri alınır.
+    [LibraryImport("dwmapi.dll")] private static partial int DwmSetWindowAttribute(nint h, int attr, int* val, int size);
+    [LibraryImport("dwmapi.dll")] private static partial int DwmEnableBlurBehindWindow(nint h, DWM_BLURBEHIND* bb);
+    [LibraryImport("dwmapi.dll")] private static partial int DwmExtendFrameIntoClientArea(nint h, MARGINS* m);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetWindowCompositionAttribute(nint h, WINCOMPATTRDATA* d);
+
+    [StructLayout(LayoutKind.Sequential)] struct DWM_BLURBEHIND { public uint dwFlags; public int fEnable; public nint hRgnBlur; public int fTransitionOnMaximized; }
+    [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int L, R, T, B; }
+    [StructLayout(LayoutKind.Sequential)] struct ACCENT_POLICY { public int AccentState, AccentFlags, GradientColor, AnimationId; }
+    [StructLayout(LayoutKind.Sequential)] struct WINCOMPATTRDATA { public int Attrib; public void* pvData; public nuint cbData; }
+
+    /// <summary>Bulanıklık, acrylic/mica ve cam çerçeve efektlerini kapat (hata verirse sessizce geç).</summary>
+    public static void ClearEffects()
+    {
+        nint h = GetConsoleWindow();
+        if (h == 0) return;
+        try
+        {
+            var bb = new DWM_BLURBEHIND { dwFlags = 1, fEnable = 0 };   // DWM_BB_ENABLE, kapalı
+            DwmEnableBlurBehindWindow(h, &bb);
+            var ap = new ACCENT_POLICY();                                 // AccentState 0 = ACCENT_DISABLED
+            var data = new WINCOMPATTRDATA { Attrib = 19, pvData = &ap, cbData = (nuint)sizeof(ACCENT_POLICY) };   // WCA_ACCENT_POLICY
+            SetWindowCompositionAttribute(h, &data);
+            int none = 1;                                                 // DWMSBT_NONE
+            DwmSetWindowAttribute(h, 38, &none, sizeof(int));             // DWMWA_SYSTEMBACKDROP_TYPE
+            var m = new MARGINS();
+            DwmExtendFrameIntoClientArea(h, &m);
+        }
+        catch { }
+    }
+
     /// <summary>Bu süreç gerçek bir konsol penceresinde (conhost) mi çalışıyor? Windows Terminal'de false.</summary>
     public static bool IsConhost()
     {

@@ -316,11 +316,15 @@ sealed partial class App
                 {
                     double autoH = Cfg.otomatikYedekSaat;
                     if (autoH > 0 && Status == "ACIK" && BackupStage == null && (now - LastBackup).TotalHours >= autoH) { AddLog("panel", Lang.L("Otomatik yedek zamanı.")); StartBackup(); }
+                    CheckIdleClose(now);
                 }
                 CheckInstall();
 
                 // Klavye
                 if (Native.Visible) { while (Console.KeyAvailable) HandleKey(Console.ReadKey(true)); }
+
+                // Pencerenin bulanıklık/cam efektleri başka bir programca (ör. Windhawk) geri verilmiş olabilir: 2 sn'de bir kapat
+                if (!TestMode && Native.Visible && (now - LastGlass).TotalSeconds >= 2) { LastGlass = now; Native.ClearEffects(); }
 
                 // İstatistikler
                 if ((now - LastStat).TotalMilliseconds >= 1000)
@@ -493,9 +497,16 @@ sealed partial class App
         if (Has(st, "afterClose", out v)) AfterClose = v.GetString();
         if (Has(st, "inputText", out v)) InputText = v.GetString();
         if (Has(st, "winUstte", out v)) Win.ustte = v.GetBoolean();
+        if (Has(st, "filterMask", out v)) FilterMask = v.GetInt32();
+        if (Has(st, "errSel", out v)) ErrSel = v.GetInt32();
         if (Has(st, "log", out v))
             foreach (var e in v.EnumerateArray())
-                Log.Add(new LogEntry { T = e.GetProperty("T").GetString(), K = e.GetProperty("K").GetString(), M = e.GetProperty("M").GetString(), V = e.GetProperty("V").GetBoolean() });
+            {
+                var le = new LogEntry { T = e.GetProperty("T").GetString(), K = e.GetProperty("K").GetString(), M = e.GetProperty("M").GetString(), V = e.GetProperty("V").GetBoolean() };
+                if (Has(e, "N", out var nv)) le.N = nv.GetInt32();
+                if (Has(e, "D", out var dv)) { le.D = new List<string>(); foreach (var x in dv.EnumerateArray()) le.D.Add(x.GetString()); }
+                Log.Add(le);
+            }
 
         // Sihirbaz
         if (Has(st, "wizard", out var wz))

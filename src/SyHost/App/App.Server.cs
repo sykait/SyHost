@@ -312,7 +312,13 @@ sealed partial class App
         EnsureVoiceHost();
         Pack p = SrvActivePack();
         string gc = p.ramMax >= 12 ? "-XX:G1NewSizePercent=40 -XX:G1MaxNewSizePercent=50 -XX:G1HeapRegionSize=16M" : "-XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M";
-        string jargs = "-Xms" + Ps.S(p.ramMin) + "G -Xmx" + Ps.S(p.ramMax) + "G " + JvmBase + " " + gc + " -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Dsyhost=1 " + Cur.baslat;
+        // Boşta RAM'i geri ver (varsayılan açık): başlangıç belleği küçülür, G1 boştaki yığını Windows'a geri verir
+        bool giveBack = Cur.ramGeri != false;
+        string xms = giveBack ? Ps.S(RamAdvisor.IdleXms(p.ramMin)) : Ps.S(p.ramMin);
+        string jargs = "-Xms" + xms + "G -Xmx" + Ps.S(p.ramMax) + "G " + JvmBase + " " + gc + (giveBack ? " " + RamAdvisor.IdleFlags(Cur.java) : "") + " -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Dsyhost=1 " + Cur.baslat;
+        // RAM yetersizse (mod ve oyuncu sayısına göre) açılırken uyar; Uyarılar süzgecinde görünür
+        int ramRec = RamAdvisor.Recommend(ModCount, ShownMax);
+        if (RamAdvisor.Level(p.ramMax, ramRec) == "low") AddLog("warn", Lang.L("RAM yetersiz olabilir: {0} mod ve {1} oyuncu için en az {2} GB önerilir, paket {3} GB. F3 ile paketi yükselt.", ModCount, ShownMax, ramRec, p.ramMax));
         S = new ServerProcess();
         try { S.Start(java, jargs, dir); } catch (Exception ex) { AddLog("error", Lang.L("Sunucu başlatılamadı: {0}", ex.Message)); return; }
         CloseGuard.Current = S;
@@ -437,15 +443,28 @@ sealed partial class App
     {
         raw = AnsiRx.Replace(raw ?? "", "");
         string t, lvl, msg;
+        bool prefixed = true;
         Match m = LineRx.Match(raw);
         if (m.Success) { t = m.Groups[1].Value; lvl = m.Groups[3].Value; msg = m.Groups[5].Value; }
         else
         {
             Match m2 = LineRx2.Match(raw);
             if (m2.Success) { t = m2.Groups[1].Value; lvl = m2.Groups[3].Value; msg = m2.Groups[4].Value; }
-            else { t = null; lvl = raw.StartsWith("[STDERR]", StringComparison.Ordinal) ? "ERROR" : "INFO"; msg = raw; }
+            else { t = null; lvl = raw.StartsWith("[STDERR]", StringComparison.Ordinal) ? "ERROR" : "INFO"; msg = raw; prefixed = false; }
         }
         string kind = Ps.Eq(lvl, "WARN") ? "warn" : Ps.In(lvl, "ERROR", "FATAL") ? "error" : "info";
+        // Yığın izi satırları ("at ...", "Caused by: ...") ayrı hata sayılmaz: önceki hatanın ayrıntısına eklenir
+        if (prefixed) LastSrv = null;
+        else
+        {
+            string body = msg.StartsWith("[STDERR]", StringComparison.Ordinal) ? msg.Substring(8) : msg;
+            if (LogDoctor.IsStackLine(body) && LastSrv != null && (LastSrv.K == "warn" || LastSrv.K == "error"))
+            {
+                kind = "info";
+                if (LastSrv.D == null) LastSrv.D = new List<string>();
+                if (LastSrv.D.Count < 60) LastSrv.D.Add(body.TrimEnd());
+            }
+        }
 
         if (Ps.Eq(Status, "BASLIYOR"))
         {
@@ -486,7 +505,9 @@ sealed partial class App
         // Sunucu kendisi kapanıyor (oyun içinden /stop ya da konsola yazılan stop): çökme sayılmaz, yeniden başlatılmaz
         else if (SrvRxStopping.IsMatch(msg)) { Status = "DURUYOR"; StopRequested = true; }
         bool vis = Ps.In(kind, "join", "leave", "chat", "ok") || (Ps.Eq(kind, "error") && Ps.Eq(Status, "ACIK")) || Now() < ReplyUntil;
-        AddLog(kind, msg, t, vis);
+        LogEntry added = AddLog(kind, msg, t, vis);
+        if (prefixed) LastSrv = added;
+        else if (LastSrv != null && (kind == "warn" || kind == "error")) LastSrv = added;   // önekli olmayan hata satırı (ör. [STDERR]): sonraki yığın izi ona eklenir
     }
 
     // ---------- Ekranlar arası geçiş (563-602) ----------

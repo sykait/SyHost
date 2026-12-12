@@ -527,7 +527,12 @@ namespace SyHost
         public bool Restart;           // sunucu açıkken yeniden başlatma isteyen bir şey değişti
         public string Return = "home"; // home | server
 
-        public static readonly string[] Fields = { "motd1", "motd2", "sablon", "simge", "online", "oyuncu", "beyaz", "zorluk", "mod", "pvp", "gorus" };
+        public int IdleMin;            // boşken kapat: kaç dakika sonra (0: kapalı). Sunucu ayarı (sunucular.json), server.properties değil
+        public bool RamBack = true;    // boşta RAM'i Windows'a geri ver (sunucular.json)
+        public bool ExtraDirty;        // IdleMin ya da RamBack değişti: ekran sunucular.json'a yazmalı
+
+        public static readonly string[] Fields = { "motd1", "motd2", "sablon", "simge", "online", "oyuncu", "beyaz", "zorluk", "mod", "pvp", "gorus",
+            "dunya", "hayvan", "canavar", "koylu", "komutblok", "ucma", "nether", "yapilar", "koruma", "bosKapat", "ramGeri" };
         public static readonly string[] Difficulties = { "peaceful", "easy", "normal", "hard" };
         public static readonly string[] GameModes = { "survival", "creative", "adventure" };
 
@@ -578,8 +583,22 @@ namespace SyHost
                 case "mod": Set("gamemode", Cycle(GameModes, Get("gamemode", "survival"), d)); break;
                 case "pvp": Set("pvp", Bool("pvp", true) ? "false" : "true"); break;
                 case "gorus": Set("view-distance", Math.Max(3, Math.Min(32, Int("view-distance", 10) + d)).ToString(CultureInfo.InvariantCulture)); break;
+                case "dunya": break;   // tohum ve dünya türü sonradan değişmez (salt okunur)
+                case "hayvan": Flip("spawn-animals", true); break;
+                case "canavar": Flip("spawn-monsters", true); break;
+                case "koylu": Flip("spawn-npcs", true); break;
+                case "komutblok": Flip("enable-command-block", false); break;
+                case "ucma": Flip("allow-flight", false); break;
+                case "nether": Flip("allow-nether", true); break;
+                case "yapilar": Flip("generate-structures", true); break;
+                case "koruma": Set("spawn-protection", Math.Max(0, Math.Min(64, Int("spawn-protection", 16) + d)).ToString(CultureInfo.InvariantCulture)); break;
+                case "bosKapat": IdleMin = RamAdvisor.NextIdle(IdleMin, d); ExtraDirty = true; break;   // yeniden başlatma gerekmez
+                case "ramGeri": RamBack = !RamBack; ExtraDirty = true; Restart = true; break;           // bir sonraki açılışta geçerli olur
             }
         }
+
+        // Açık / kapalı değiştir (server.properties)
+        void Flip(string key, bool def) { Set(key, Bool(key, def) ? "false" : "true"); }
 
         // Orijinal Minecraft'ı olmayanlar da girebilsin: imzalı sohbet zorunluluğu da kapanır (yoksa sohbette atılırlar)
         public void SetOnline(bool on)

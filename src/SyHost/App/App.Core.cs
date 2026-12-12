@@ -564,7 +564,7 @@ sealed partial class App
         if (TestMode) return;
         if (m == "kucuk")
         {
-            if (!Ps.In(Mode, "log", "kapat", "closing")) Mode = "log";
+            if (!Ps.In(Mode, "log", "kapat", "closing", "hata", "komutlar")) Mode = "log";
             SetConsoleSize(MiniSize[0], MiniSize[1]);
             int[] rc = WaitWinRect();
             if (Win.kucukX != null && Native.OnAnyScreen(Win.kucukX.Value, Win.kucukY ?? 0)) Native.MoveTo(Win.kucukX.Value, Win.kucukY ?? 0);
@@ -604,13 +604,42 @@ sealed partial class App
     }
 
     // ---------- Konsol kaydı ----------
-    void AddLog(string kind, string msg, string time = null, bool vis = true)
+    LogEntry AddLog(string kind, string msg, string time = null, bool vis = true)
     {
         if (string.IsNullOrEmpty(time)) time = Now().ToString("HH:mm:ss");
-        Log.Add(new LogEntry { T = time, K = kind, M = msg, V = vis });
+        // Aynı uyarı/hata art arda gelirse yeni satır açma: sayacı artır (son 40 kayda bakılır)
+        if (kind == "warn" || kind == "error")
+        {
+            for (int i = Log.Count - 1, seen = 0; i >= 0 && seen < 40; i--, seen++)
+            {
+                LogEntry p = Log[i];
+                if (p.K == kind && p.M == msg) { p.N++; p.T = time; Dirty = true; return p; }
+            }
+        }
+        var en = new LogEntry { T = time, K = kind, M = msg, V = vis };
+        Log.Add(en);
         if (Log.Count > 4000) Log.RemoveRange(0, 1000);
-        if (Scroll > 0 && (vis || Detail)) Scroll++;
+        if (Scroll > 0 && LogShows(en)) Scroll++;
         Dirty = true;
+        return en;
+    }
+
+    /// <summary>Kayıt şu anki süzgeçlerle konsolda görünür mü? (Genel / Uyarılar / Hatalar + F5)</summary>
+    bool LogShows(LogEntry en) => ConsoleView.Shows(FilterMask, en.K, en.V, Detail);
+
+    /// <summary>Uyarı ve hata sayısı (tekrarlar tek sayılır).</summary>
+    void CountProblems(out int warns, out int errors)
+    {
+        warns = 0; errors = 0;
+        foreach (LogEntry en in Log) { if (en.K == "warn") warns++; else if (en.K == "error") errors++; }
+    }
+
+    /// <summary>Hata panelindeki kayıtlar: uyarılar ve hatalar, yeniden eskiye.</summary>
+    List<LogEntry> ProblemEntries()
+    {
+        var l = new List<LogEntry>();
+        for (int i = Log.Count - 1; i >= 0; i--) if (Log[i].K == "warn" || Log[i].K == "error") l.Add(Log[i]);
+        return l;
     }
 
     void ShowHomeMsg(string msg) { HomeMsg = msg; HomeMsgUntil = Now().AddSeconds(6); Dirty = true; }

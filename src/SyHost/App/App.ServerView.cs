@@ -114,22 +114,33 @@ sealed partial class App
         var rows = new List<string>();
         int bw = BadgeW; int pre = 12 + bw; int avail = Math.Max(10, W - pre - 1);   // rozet sütunu dilin en geniş rozeti kadar (Japonca 8)
         int idx = Log.Count - 1; int skip = Scroll;
-        while (idx >= 0 && skip > 0) { if (Detail || Log[idx].V) skip--; idx--; }
+        while (idx >= 0 && skip > 0) { if (LogShows(Log[idx])) skip--; idx--; }
         while (idx >= 0 && rows.Count < H)
         {
             LogEntry en = Log[idx];
-            if (!Detail && !en.V) { idx--; continue; }
+            if (!LogShows(en)) { idx--; continue; }
             if (!Badge.TryGetValue(en.K ?? "", out var bd)) bd = Badge["info"];
-            string msg = en.M ?? ""; var chunks = new List<string>();
+            // Bilinen uyarı/hata: sade cümle + "ne yapmalı" ipucu (F5 açıkken ham satır görünür)
+            LogHint hint = Detail ? null : LogDoctor.Explain(en.K, en.M);
+            string msg = hint != null ? Lang.L(hint.Title) : (en.M ?? "");
+            if (en.N > 1) msg += "  ×" + en.N;
+            var chunks = new List<string>();
             if (msg.Length == 0) chunks.Add("");
-            else chunks = SplitByWidth(msg, avail);   // ekran genişliğine göre (geniş karakter 2 sütun)
-            for (int j = chunks.Count - 1; j >= 0; j--)
+            else chunks = hint != null ? ConsoleView.Wrap(msg, avail) : SplitByWidth(msg, avail);   // ekran genişliğine göre (geniş karakter 2 sütun)
+            var block = new List<string>();
+            for (int j = 0; j < chunks.Count; j++)
             {
                 string head;
                 if (j == 0) head = c.dark + en.T + " " + R + bd.C1 + Bo + bd.Label + Ps.Rep(" ", Math.Max(0, bw - VLen(bd.Label))) + R + c.dark + " │ " + R;
                 else head = Ps.Rep(" ", 9 + bw) + c.dark + " │ " + R;
-                rows.Insert(0, head + bd.C2 + chunks[j] + R);
+                block.Add(head + bd.C2 + chunks[j] + R);
             }
+            if (hint != null)
+            {
+                var tipLines = ConsoleView.Wrap("└ " + Lang.L("Ne yapmalı: ") + Lang.L(hint.Tip), avail);
+                foreach (string tl in tipLines) block.Add(Ps.Rep(" ", 9 + bw) + c.dark + " │ " + R + c.dim + tl + R);
+            }
+            rows.InsertRange(0, block);
             idx--;
         }
         // H < 0 iken (pencere çok kısa) PowerShell boş listede RemoveAt çağırıp hata ekranına düşer;
@@ -165,6 +176,7 @@ sealed partial class App
             hd + Lang.L("6) Diğer") + R,
             d + "   " + Lang.L("{0} dünyayı yedekler (zaten 3 saatte bir kendiliğinden)   F5 tüm teknik kayıtları gösterir", k + Cmd("yedek") + R + d) + R,
             d + "   " + Lang.L("{0} isim yönetici yapar, {1} isim yöneticiliği geri alır.", k + "op" + R + d, k + "unop" + R + d) + R,
+            d + "   " + Lang.L("Süzgeç: Ctrl+1 Genel · Ctrl+2 Uyarılar · Ctrl+3 Hatalar · F8 kombinasyon · Ctrl+E ayrıntı") + R,
             d + "   " + Lang.L("Kısa komutlar: {0} (oyuncu yazmazsan herkese)", k + HelpQol() + R + d) + R,
             d + "   " + Lang.L("Oyun komutlarını direkt yaz: kick isim  say mesaj  time set day") + R,
             d + "   " + Lang.L("Mod paketinin yeni sürümü için: {0}", k + Cmd("guncelle") + R + d) + R,
@@ -289,9 +301,16 @@ sealed partial class App
         string up = StartTime != null && running ? FmtDur(Now() - StartTime.Value) : "--:--:--";
         string pin = Win.ustte ? c.brass + "■" : c.dark + "□";
         string left = GetStatusStrip(true);
-        string right = c.text + up + R + " " + pin + R;
+        string right = MiniCounters() + c.text + up + R + " " + pin + R;
         rows.Add(left + Ps.Rep(" ", Math.Max(1, W - VLen(left) - VLen(right))) + right);
         rows.Add(c.dark + Ps.Rep("─", W) + R);
+        // Uyarı/hata ayrıntısı ve komut listesi: durum şeridinin altında tüm gövdenin yerine geçer
+        if (Ps.Eq(Mode, "hata") || Ps.Eq(Mode, "komutlar"))
+        {
+            List<string> pb = Ps.Eq(Mode, "hata") ? RenderProblem(W, H - 2) : RenderCommandsMini(W, H - 2);
+            foreach (string l in pb) rows.Add(l);
+            return rows;
+        }
         string plist = Players.Count > 0 ? c.text + string.Join(", ", Players) : c.dim + Lang.L("kimse yok");
         rows.Add(Bo + c.brass + Cur?.ad + R + c.dark + "  ·  " + R + c.soft + Lang.L("Oyuncu ") + R + Bo + c.text + Players.Count + "/" + ShownMax + "  " + R + plist + R);
         int ramMax = running ? LoadedRamMax : p.ramMax;
@@ -312,17 +331,37 @@ sealed partial class App
             return rows;
         }
         var ev = new List<string>();
+        int tw = Math.Max(8, W - 8);   // "SS:dd " (6) + işaret "▲ " (2) sütunundan sonra kalan genişlik
         for (int i = Log.Count - 1; i >= 0 && ev.Count < evH; i--)
         {
             LogEntry en = Log[i];
-            if (!Ps.In(en.K, MiniKinds)) continue;
+            bool prob = en.K == "warn" || en.K == "error";
+            // Uyarı ve hatalar Genel / Uyarılar / Hatalar süzgecine uyar; diğerleri Genel süzgecine
+            if ((FilterMask & ConsoleView.Category(en.K)) == 0) continue;
+            if (!prob && !Ps.In(en.K, MiniKinds)) continue;
             var bd = Badge[en.K];
-            ev.Insert(0, c.dark + en.T.Substring(0, 5) + " " + R + bd.C2 + en.M + R);
+            if (!prob) { ev.Insert(0, c.dark + en.T.Substring(0, 5) + " " + R + bd.C2 + en.M + R); continue; }
+            // Uyarı/hata: kesilmez, 2-3 satıra sarılır (bilinen durumda sade cümle, değilse ham satır)
+            LogHint hint = LogDoctor.Explain(en.K, en.M);
+            string text = hint != null ? Lang.L(hint.Title) : (en.M ?? "");
+            if (en.N > 1) text += " ×" + en.N;
+            List<string> parts = ConsoleView.Wrap(text, tw);
+            int max = hint != null ? 2 : 3;
+            var block = new List<string>();
+            for (int j = 0; j < parts.Count && j < max; j++)
+            {
+                string part = parts[j];
+                if (j == max - 1 && parts.Count > max) part = part.Substring(0, Math.Max(0, part.Length - 1)) + "…";
+                block.Add(j == 0 ? c.dark + en.T.Substring(0, 5) + " " + R + bd.C1 + (en.K == "warn" ? "▲ " : "◆ ") + R + bd.C2 + part + R : "        " + bd.C2 + part + R);
+            }
+            ev.InsertRange(0, block);
         }
+        while (ev.Count > evH) ev.RemoveAt(0);
         if (ev.Count == 0) ev.Add(c.dim + Lang.L("henüz bir şey yok") + R);
         while (ev.Count < evH) ev.Add("");
         foreach (string l in ev) rows.Add(l);
-        rows.Add(Key("F4", Lang.L("büyüt")) + Key("F2", Lang.L("gizle")) + Key("F6", Lang.L("üstte")) + c.red + Bo + "F10" + R + c.dim + Lang.L(" kapat") + R);
+        CountProblems(out int pw, out int pe);
+        rows.Add(Key("F4", Lang.L("büyüt")) + Key("F2", Lang.L("gizle")) + Key("F6", Lang.L("üstte")) + (pw + pe > 0 ? Key("F8", Lang.L("hata")) : "") + c.red + Bo + "F10" + R + c.dim + Lang.L(" kapat") + R);
         return rows;
     }
 
@@ -342,23 +381,48 @@ sealed partial class App
         if (Ps.Eq(Mode, "help")) label = Lang.L("YARDIM");
         else if (Ps.Eq(Mode, "paket")) label = Lang.L("PAKETLER");
         else if (Ps.Eq(Mode, "komutlar")) label = Lang.L("KOMUTLAR");
+        else if (Ps.Eq(Mode, "hata")) label = Lang.L("SORUN AYRINTISI");
         else if (Ps.Eq(Mode, "kapat")) label = Lang.L("KAPAT");
         else if (Ps.Eq(Mode, "closing")) label = Lang.L("KAPATILIYOR");
         else label = Detail ? Lang.L("KONSOL · detaylı") : Lang.L("KONSOL · sade (önemli olaylar)");
         string extra = Ps.Eq(Mode, "log") && Scroll > 0 ? c.yellow + Lang.L(" ▲ {0} satır yukarıdasın · End ile en alta ", Scroll) + R : !string.IsNullOrEmpty(BackupStage) ? c.brass + " " + Spin() + Lang.L(" yedek alınıyor... ") + R : "";
+        if (Ps.Eq(Mode, "log")) extra += FilterBar();
         all.Add(Rule(label, W, extra));
         int bodyH = H - all.Count - 3;
         List<string> body;
         if (Ps.Eq(Mode, "help")) body = RenderHelp(W, bodyH);
         else if (Ps.Eq(Mode, "paket")) body = RenderPacks(W, bodyH);
         else if (Ps.Eq(Mode, "komutlar")) body = RenderCommands(W, bodyH);
+        else if (Ps.Eq(Mode, "hata")) body = RenderProblem(W, bodyH);
         else if (Ps.Eq(Mode, "kapat")) body = RenderConfirm(W, bodyH);
         else if (Ps.Eq(Mode, "closing")) body = RenderClosing(W, bodyH);
         else body = RenderLog(W, bodyH);
         foreach (string br2 in body) all.Add(br2);
         all.Add(c.dark + Ps.Rep("─", W) + R);
-        all.Add(" " + Key("F1", Lang.L("nasıl kullanılır")) + Key("F2", Lang.L("gizle")) + Key("F3", Lang.L("paket")) + Key("F4", Lang.L("küçük")) + Key("F5", Lang.L("detaylı konsol")) + Key("F7", Lang.L("profil")) + c.dark + "│  " + R + Pill("200;30;45", "255;255;255", Lang.L("F10 KAPAT")));
+        all.Add(" " + Key("F1", Lang.L("nasıl kullanılır")) + Key("F2", Lang.L("gizle")) + Key("F3", Lang.L("paket")) + Key("F4", Lang.L("küçük")) + Key("F5", Lang.L("detaylı konsol")) + Key("F7", Lang.L("profil")) + Key("F8", Lang.L("süzgeç")) + c.dark + "│  " + R + Pill("200;30;45", "255;255;255", Lang.L("F10 KAPAT")));
         return all;
+    }
+
+    // ---------- Konsol süzgeç çubuğu: [● Genel] [● Uyarı 3] [● Hata 1] (kapalı olan ○ ve soluk) ----------
+    string FilterBar()
+    {
+        CountProblems(out int wn, out int er);
+        string One(int bit, string label, string onCol, int cnt)
+        {
+            bool on = (FilterMask & bit) != 0;
+            return c.dark + "[" + R + (on ? onCol + "●" : c.dark + "○") + " " + (on ? c.text : c.dim) + Lang.L(label) + (cnt > 0 ? " " + cnt : "") + R + c.dark + "]" + R;
+        }
+        return " " + One(ConsoleView.Genel, "Genel", c.green, 0) + " " + One(ConsoleView.Uyari, "Uyarı", Badge["warn"].C1, wn) + " " + One(ConsoleView.Hata, "Hata", Badge["error"].C1, er) + " ";
+    }
+
+    // Küçük modun üst şeridindeki sayaç: ▲2 ◆1 (hiç yoksa boş)
+    string MiniCounters()
+    {
+        CountProblems(out int wn, out int er);
+        string s = "";
+        if (wn > 0) s += Badge["warn"].C1 + "▲" + wn + R + " ";
+        if (er > 0) s += Badge["error"].C1 + "◆" + er + R + " ";
+        return s;
     }
 
     // ---------- Yardımcılar ----------

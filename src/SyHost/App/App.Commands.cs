@@ -43,7 +43,7 @@ sealed partial class App
                 if (d != null) AddLog("panel", CmdUsageLine(d) + "  —  " + Lang.L(d.Desc));
                 else AddLog("warn", Lang.L("Böyle bir komut yok: '{0}'  (tüm komutlar: {1})", arg.Trim(), Cmd("komutlar")));
             }
-            else Mode = "help";
+            else { if (UiMode == "kucuk") SetUiMode("buyuk"); Mode = "help"; }
         }
         else if (Ps.In(cmd, "komutlar", "commands")) { Mode = "komutlar"; CmdPage = 0; }
         else if (Ps.In(cmd, "profil", "profile")) { OpenProfile(Cur, "server"); }
@@ -55,7 +55,7 @@ sealed partial class App
         else if (Ps.In(cmd, "baslat", "start")) { StartServer(); }
         else if (Ps.In(cmd, "durdur", "stop")) { if (AutoRestartAt != null) { AutoRestartAt = null; AddLog("ok", Lang.L("Otomatik yeniden başlatma iptal edildi.")); } else StopServer(null); }
         else if (Ps.In(cmd, "yeniden", "restart")) { AddLog("panel", Lang.L("Yeniden başlatılıyor...")); StopServer("restart"); }
-        else if (Ps.In(cmd, "paket", "pack")) { if (arg.Length > 0) SetPack(arg); else Mode = "paket"; }
+        else if (Ps.In(cmd, "paket", "pack")) { if (arg.Length > 0) SetPack(arg); else { if (UiMode == "kucuk") SetUiMode("buyuk"); Mode = "paket"; } }
         else if (Ps.In(cmd, "yedek", "backup")) { StartBackup(); }
         else if (Ps.In(cmd, "oyuncular", "players", "list")) { if (S != null && S.Running) { ReplyUntil = Now().AddSeconds(2); S.Send("list"); } else AddLog("warn", Lang.L("Sunucu kapalı.")); }
         else if (Ps.In(cmd, "adres", "address"))
@@ -262,6 +262,9 @@ sealed partial class App
                 case ConsoleKey.Escape: Mode = "log"; return;
             }
         }
+        // Süzgeç tuşları (Ctrl+1/2/3, F8) ve hata ayrıntısı (Ctrl+E); hata panelindeyken ← → Esc
+        if (HandleFilterKey(k, ctrl)) return;
+        if (Mode == "hata" && HandleProblemKey(k)) return;
         if (UiMode == "kucuk" && (k.Key == ConsoleKey.F1 || k.Key == ConsoleKey.F3)) SetUiMode("buyuk");
         switch (k.Key)
         {
@@ -315,7 +318,7 @@ sealed partial class App
         if (ctrl && k.Key == ConsoleKey.L) { Log.Clear(); Scroll = 0; return; }
         if (k.KeyChar >= 32)
         {
-            if (Mode == "help" || Mode == "komutlar") Mode = "log";
+            if (Mode == "help" || Mode == "komutlar" || Mode == "hata") Mode = "log";
             if (InputText.Length < 240) InputText += k.KeyChar;
             SugSel = 0; TabBase = null;
         }

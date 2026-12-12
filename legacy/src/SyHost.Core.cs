@@ -155,6 +155,45 @@ namespace SyHost
             IntPtr h = GetConsoleWindow();
             if ((GetWindowLong(h, -20) & 0x80000) != 0) SetLayeredWindowAttributes(h, 0, 255, 2);
         }
+
+        // ---------- Pencere efektlerini kapat (Windhawk "Translucent Windows" gibi araclara karsi) ----------
+        // Bu tur araclar konsol penceresine (ConsoleWindowClass) baska sureclerden de bulaniklik/acrylic uygular ve
+        // yeni bir program her acildiginda yeniden uygular: yazilar gorunmez olur. Burada hepsi geri alinir.
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
+        [DllImport("dwmapi.dll")] static extern int DwmEnableBlurBehindWindow(IntPtr h, ref DWM_BLURBEHIND bb);
+        [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h, ref MARGINS m);
+        [DllImport("user32.dll")] static extern bool SetWindowCompositionAttribute(IntPtr h, ref WINCOMPATTRDATA d);
+
+        [StructLayout(LayoutKind.Sequential)] struct DWM_BLURBEHIND { public uint dwFlags; public int fEnable; public IntPtr hRgnBlur; public int fTransitionOnMaximized; }
+        [StructLayout(LayoutKind.Sequential)] struct MARGINS { public int L, R, T, B; }
+        [StructLayout(LayoutKind.Sequential)] struct ACCENT_POLICY { public int AccentState, AccentFlags, GradientColor, AnimationId; }
+        [StructLayout(LayoutKind.Sequential)] struct WINCOMPATTRDATA { public int Attrib; public IntPtr pvData; public UIntPtr cbData; }
+
+        // Bulaniklik, acrylic/mica ve cam cerceve efektlerini kapat (hata verirse sessizce gec)
+        public static void ClearEffects()
+        {
+            IntPtr h = GetConsoleWindow();
+            if (h == IntPtr.Zero) return;
+            IntPtr mem = IntPtr.Zero;
+            try
+            {
+                DWM_BLURBEHIND bb = new DWM_BLURBEHIND();
+                bb.dwFlags = 1; bb.fEnable = 0;                                   // DWM_BB_ENABLE, kapali
+                DwmEnableBlurBehindWindow(h, ref bb);
+                ACCENT_POLICY ap = new ACCENT_POLICY();                           // AccentState 0 = ACCENT_DISABLED
+                mem = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(ACCENT_POLICY)));
+                Marshal.StructureToPtr(ap, mem, false);
+                WINCOMPATTRDATA data = new WINCOMPATTRDATA();
+                data.Attrib = 19; data.pvData = mem; data.cbData = (UIntPtr)Marshal.SizeOf(typeof(ACCENT_POLICY));   // WCA_ACCENT_POLICY
+                SetWindowCompositionAttribute(h, ref data);
+                int none = 1;                                                     // DWMSBT_NONE
+                DwmSetWindowAttribute(h, 38, ref none, 4);                        // DWMWA_SYSTEMBACKDROP_TYPE
+                MARGINS m = new MARGINS();
+                DwmExtendFrameIntoClientArea(h, ref m);
+            }
+            catch { }
+            finally { if (mem != IntPtr.Zero) Marshal.FreeHGlobal(mem); }
+        }
     }
 
     // Her yerden calisan kisayol tuslari (oyundayken bile). Gizli ust duzey pencere oldugu icin

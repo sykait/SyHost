@@ -48,8 +48,11 @@ sealed partial class App
             head += c.dark + "  ·  " + R + c.soft + Lang.L(d.Desc) + R;
             rows.Add(head);
         }
-        int first = Math.Max(0, Math.Min(sel - (SugMax - 1), n - SugMax));
-        int last = Math.Min(n, first + SugMax);
+        // Küçük modda (54x15) kutu en çok 4 satır: kullanım + 3 öneri (ya da 3 öneri + "… n öneri daha")
+        bool mini = UiMode == "kucuk";
+        int sugMax = mini ? 3 : SugMax;
+        int first = Math.Max(0, Math.Min(sel - (sugMax - 1), n - sugMax));
+        int last = Math.Min(n, first + sugMax);
         for (int i = first; i < last; i++)
         {
             bool isSel = i == sel;
@@ -62,7 +65,7 @@ sealed partial class App
             }
             rows.Add(line);
         }
-        if (n > last - first) rows.Add(c.dark + Lang.L("  … {0} öneri daha (↑ ↓)", n - (last - first)) + R);
+        if (n > last - first && (!mini || rows.Count < 4)) rows.Add(c.dark + Lang.L("  … {0} öneri daha (↑ ↓)", n - (last - first)) + R);
         if (rows.Count == 0) return rows;
         int boxW = 0;
         foreach (string r in rows) boxW = Math.Max(boxW, VLen(r));
@@ -80,7 +83,9 @@ sealed partial class App
     /// <summary>Giriş satırı için öneriler (büyük modda, konsol ya da yardım açıkken); yoksa null.</summary>
     CmdSuggest InputSuggest()
     {
-        if (UiMode != "buyuk" || !Ps.In(Mode, "log", "help") || InputText.Length == 0) return null;
+        // Büyük modda konsol ya da yardım açıkken; küçük modda yalnızca konsol açıkken (3 öneri)
+        if (!Ps.In(UiMode, "buyuk", "kucuk") || !Ps.In(Mode, "log", "help") || InputText.Length == 0) return null;
+        if (UiMode == "kucuk" && Mode != "log") return null;
         CmdSuggest s = CurSuggest(InputText);
         if (s == null || (s.Items.Count == 0 && !s.ArgMode)) return null;
         return s;

@@ -71,6 +71,10 @@ public sealed class ServerEntry
     public string eklenme { get; set; }
     public string sonAcilis { get; set; }
     public int? sonBaslatmaSn { get; set; }
+    /// <summary>Kimse yokken sunucu kaç dakika sonra kendiliğinden kapansın (null ya da 0: kapalı).</summary>
+    public int? bosKapat { get; set; }
+    /// <summary>Sunucu sakinken kullanılmayan RAM Windows'a geri verilsin mi? (null: evet)</summary>
+    public bool? ramGeri { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement> Extra { get; set; }
 }
 

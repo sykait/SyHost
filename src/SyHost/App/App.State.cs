@@ -133,6 +133,12 @@ sealed partial class App
     public string TabBase, TabLast;
     public int TabSel;
     public int CmdPage;                 // komutlar ekranının sayfası
+    public int FilterMask = ConsoleView.All;   // konsol süzgeci: 1 Genel, 2 Uyarılar, 4 Hatalar (üçü açık başlar)
+    public int ErrSel;                  // hata panelinde gösterilen kayıt (0 = en yeni)
+    public LogEntry LastSrv;            // sunucunun son (önekli) satırından doğan kayıt; yığın izi satırları ona eklenir
+    public DateTime? IdleSince;         // sunucu ne zamandan beri boş (boşken kapat ayarı için)
+    public bool IdleWarned;             // kapanmadan 1 dk önceki uyarı verildi mi
+    public string ErrPrevMode = "log";  // hata paneli kapanınca dönülecek mod
     // Gizli kod (Ayarlar'daki gizli satırda ↑ ↑ ↓ ↓ ← → ← → B A Enter): kaçıncı adımda, ne zaman tamamlandı / yanlış girildi (T())
     public int KonamiPos;
     public double KonamiAt = -100, KonamiFail = -100;
@@ -146,6 +152,7 @@ sealed partial class App
     public DateTime LastStat = DateTime.Now;
     public double SysFree;
     public DateTime LastSlow = DateTime.MinValue;
+    public DateTime LastGlass = DateTime.MinValue;   // pencere efektlerini en son kapattığımız an (2 sn'de bir)
     public string BackupStage;
     public Task<string> BackupTask;
     public string BackupDst;
@@ -190,7 +197,7 @@ sealed partial class App
     static readonly string[] BuiltinsEn = { "help", "start", "stop", "restart", "pack", "backup", "players", "address", "copy", "hide", "mini", "full", "pin", "detail", "simple", "clear", "folder", "force", "menu", "exit", "op", "unop", "commands", "update", "profile" };
     string[] Builtins;
     static readonly string[] PlayerCmds = { "op", "unop", "deop","kick", "ban", "pardon", "tp", "msg", "tell", "gamemode", "give", "kill", "whitelist" };
-    static readonly string[] MiniKinds = { "join", "leave", "chat", "panel", "ok", "error", "cmd" };
+    static readonly string[] MiniKinds = { "join", "leave", "chat", "panel", "ok", "cmd" };   // uyarı ve hata süzgeçten geçer (FilterMask)
 
     const string JvmBase = "-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1";
     static readonly Regex LineRx = new(@"^\[(\d\d:\d\d:\d\d)\] \[(.+?)/([A-Z]+)\] \[(.*?)\]: ?(.*)$", RegexOptions.Compiled);
@@ -225,6 +232,8 @@ sealed class LogEntry
     public string K;   // tür: info warn error panel ok join leave chat cmd
     public string M;   // mesaj
     public bool V;     // sade görünümde görünür mü
+    public int N = 1;  // aynı mesaj kaç kez geldi (uyarı/hata tekrarları tek satırda toplanır)
+    public List<string> D;   // yığın izi satırları (hatanın ayrıntısı; Ctrl+E panelinde görünür)
 }
 
 /// <summary>Gökyüzündeki kayan yıldız.</summary>

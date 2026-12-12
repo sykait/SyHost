@@ -54,6 +54,8 @@
     <Compile Include="..\..\legacy\src\SyHost.Packs.cs" Link="Shared\SyHost.Packs.cs" />
     <Compile Include="..\..\legacy\src\SyHost.Profile.cs" Link="Shared\SyHost.Profile.cs" />
     <Compile Include="..\..\legacy\src\SyHost.Effects.cs" Link="Shared\SyHost.Effects.cs" />
+    <Compile Include="..\..\legacy\src\SyHost.Console.cs" Link="Shared\SyHost.Console.cs" />
+    <Compile Include="..\..\legacy\src\SyHost.Ram.cs" Link="Shared\SyHost.Ram.cs" />
   </ItemGroup>
 
 </Project>
