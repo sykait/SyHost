@@ -104,6 +104,7 @@ static partial class Lang
         Tx("Sade konsol: sadece önemli olaylar görünüyor. (F5 ile detaylı görünüm)", "Simple console: only important events are shown. (F5 for details)", "シンプルコンソール: 重要な出来事だけを表示します。（F5 で詳細表示）");
         Tx("Sunucu zorla kapatıldı (son otomatik kayıttan sonrası kaybolabilir).", "Server force-closed (changes since the last autosave may be lost).", "サーバーを強制終了しました（最後の自動保存以降の変更は失われる可能性があります）。");
         Tx("Eski sunucu süreci kapatıldı (PID {0}).", "Closed an old server process (PID {0}).", "古いサーバープロセスを終了しました (PID {0})。");
+        Tx("Bilinmeyen komut: '{0}'. Minecraft komutu için başına / koy: /{0}", "Unknown command: '{0}'. For a Minecraft command start with /: /{0}", "不明なコマンド: '{0}'。Minecraft のコマンドは先頭に / を付けます: /{0}");
         Tx("Bilinmeyen komut ya da sunucu kapalı: '{0}'  (F1 yardım)", "Unknown command or the server is stopped: '{0}'  (F1 help)", "不明なコマンド、またはサーバーが停止中です: '{0}'（F1 ヘルプ）");
         Tx("Seçenekler: ", "Options: ", "候補: ");
         Tx("Kurulum sürüyor", "Setup in progress", "インストール中");

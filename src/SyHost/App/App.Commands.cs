@@ -31,6 +31,15 @@ sealed partial class App
         if (line.Length == 0) return;
         if (History.Count == 0 || !Ps.Eq(History[History.Count - 1], line)) History.Add(line);
         HistIdx = -1;
+        // "/" ile başlayan satır Minecraft komutudur: olduğu gibi sunucuya gider. "/" yoksa yalnızca SyHost komutları çalışır.
+        if (line[0] == '/')
+        {
+            string mcLine = line.TrimStart('/').Trim();
+            if (mcLine.Length == 0) return;
+            if (S != null && S.Running) { AddLog("cmd", line); ReplyUntil = Now().AddSeconds(2); S.Send(mcLine); }
+            else AddLog("warn", Lang.L("Sunucu kapalı."));
+            return;
+        }
         string[] parts = CmdSpaceRx.Split(line, 2);
         string cmd = Norm(parts[0]);
         string arg = parts.Length > 1 ? parts[1] : "";
@@ -142,8 +151,7 @@ sealed partial class App
         }
         else
         {
-            if (S != null && S.Running) { AddLog("cmd", line); ReplyUntil = Now().AddSeconds(2); S.Send(line.TrimStart('/')); }
-            else AddLog("warn", Lang.L("Bilinmeyen komut ya da sunucu kapalı: '{0}'  (F1 yardım)", line));
+            AddLog("warn", Lang.L("Bilinmeyen komut: '{0}'. Minecraft komutu için başına / koy: /{0}", line));
         }
     }
 

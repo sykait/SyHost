@@ -212,7 +212,8 @@ namespace SyHost
                 string n = Norm(t);
                 if (n.Length == 0 && !s.Slash) return null;
                 var hits = new List<CmdDef>();
-                foreach (CmdDef d in All) if (d.Name(lang).StartsWith(n, StringComparison.Ordinal)) hits.Add(d);
+                // "/" ile yalnızca Minecraft komutları, "/" olmadan yalnızca SyHost komutları (syhost + kısa) önerilir
+                foreach (CmdDef d in All) if ((d.Group == "mc") == s.Slash && d.Name(lang).StartsWith(n, StringComparison.Ordinal)) hits.Add(d);
                 hits.Sort(delegate (CmdDef a, CmdDef b) { return string.CompareOrdinal(a.Name(lang), b.Name(lang)); });
                 if (hits.Count == 0) return null;
                 s.Partial = t;
@@ -222,7 +223,7 @@ namespace SyHost
             // Argüman: komut bilinmiyorsa öneri yok
             string[] words = SpaceRx.Split(t);
             CmdDef cmd = Find(words[0]);
-            if (cmd == null) return null;
+            if (cmd == null || (cmd.Group == "mc") != s.Slash) return null;
             bool trailing = char.IsWhiteSpace(t[t.Length - 1]);
             int filled = 0;
             foreach (string w in words) if (w.Length > 0) filled++;

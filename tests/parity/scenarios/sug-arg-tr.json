@@ -60,7 +60,7 @@
     "sysFree": 13529146982,
     "totalRam": 34359738368,
     "threads": 12,
-    "inputText": "gamemode cr",
+    "inputText": "/gamemode cr",
     "log": [
       {
         "T": "14:21:03",

@@ -60,7 +60,7 @@
     "sysFree": 13529146982,
     "totalRam": 34359738368,
     "threads": 12,
-    "inputText": "say hi",
+    "inputText": "/say hi",
     "log": [
       {
         "T": "14:21:03",

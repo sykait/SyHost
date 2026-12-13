@@ -1616,6 +1616,14 @@ function Run-Command([string]$line) {
     if (-not $line) { return }
     if ($History.Count -eq 0 -or $History[$History.Count - 1] -ne $line) { $History.Add($line) }
     $script:HistIdx = -1
+    # "/" ile başlayan satır Minecraft komutudur: olduğu gibi sunucuya gider. "/" yoksa yalnızca SyHost komutları çalışır.
+    if ($line[0] -eq '/') {
+        $mcLine = $line.TrimStart('/').Trim()
+        if (-not $mcLine) { return }
+        if ($S -and $S.Running) { Add-Log cmd $line; $script:ReplyUntil = (Get-Date).AddSeconds(2); $S.Send($mcLine) }
+        else { Add-Log warn (L 'Sunucu kapalı.') }
+        return
+    }
     $parts = $line -split '\s+', 2
     $cmd = Norm $parts[0]
     $arg = if ($parts.Count -gt 1) { $parts[1] } else { '' }
@@ -1696,8 +1704,7 @@ function Run-Command([string]$line) {
                 elseif ($S -and $S.Running) { $script:ReplyUntil = (Get-Date).AddSeconds(2); foreach ($q in $qol) { Add-Log cmd $q; $S.Send($q) } }
                 else { Add-Log warn (L 'Sunucu kapalı.') }
             }
-            elseif ($S -and $S.Running) { Add-Log cmd $line; $script:ReplyUntil = (Get-Date).AddSeconds(2); $S.Send($line.TrimStart('/')) }
-            else { Add-Log warn (L "Bilinmeyen komut ya da sunucu kapalı: '{0}'  (F1 yardım)" $line) }
+            else { Add-Log warn (L "Bilinmeyen komut: '{0}'. Minecraft komutu için başına / koy: /{0}" $line) }
         }
     }
 }
@@ -1787,12 +1794,12 @@ function Get-InputSuggest {
 # Komutlar ekranı
 function Render-Commands([int]$W, [int]$H) {
     $lines = New-Object System.Collections.Generic.List[string]
-    foreach ($g in @(@('syhost', 'SyHost komutları'), @('kisa', 'Kısa komutlar (oyuncu yazmazsan herkese)'), @('mc', 'Minecraft komutları (sunucuya olduğu gibi gider)'))) {
+    foreach ($g in @(@('syhost', 'SyHost komutları'), @('kisa', 'Kısa komutlar (oyuncu yazmazsan herkese)'), @('mc', 'Minecraft komutları (başına / yaz)'))) {
         if ($lines.Count -gt 0) { $lines.Add('') }
         $lines.Add('  ' + $Bo + $c.text + (L $g[1]) + $R)
         foreach ($d in [SyHost.Cmds]::All) {
             if ($d.Group -ne $g[0]) { continue }
-            $left = '    ' + $c.brass + $d.Name($LangCode) + $R
+            $left = '    ' + $c.brass + $(if ($g[0] -eq 'mc') { '/' } else { '' }) + $d.Name($LangCode) + $R
             foreach ($u in $d.Usage) { $left += ' ' + $c.dim + (L $u) + $R }
             $lines.Add($left + (' ' * [Math]::Max(2, 40 - (VLen $left))) + $c.soft + (L $d.Desc) + $R)
         }

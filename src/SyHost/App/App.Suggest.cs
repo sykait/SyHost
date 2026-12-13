@@ -95,14 +95,14 @@ sealed partial class App
     List<string> RenderCommands(int W, int H)
     {
         var lines = new List<string>();
-        foreach (var (g, title) in new[] { ("syhost", "SyHost komutları"), ("kisa", "Kısa komutlar (oyuncu yazmazsan herkese)"), ("mc", "Minecraft komutları (sunucuya olduğu gibi gider)") })
+        foreach (var (g, title) in new[] { ("syhost", "SyHost komutları"), ("kisa", "Kısa komutlar (oyuncu yazmazsan herkese)"), ("mc", "Minecraft komutları (başına / yaz)") })
         {
             if (lines.Count > 0) lines.Add("");
             lines.Add("  " + Bo + c.text + Lang.L(title) + R);
             foreach (CmdDef d in Cmds.All)
             {
                 if (d.Group != g) continue;
-                string left = "    " + c.brass + d.Name(Lang.Code) + R;
+                string left = "    " + c.brass + (g == "mc" ? "/" : "") + d.Name(Lang.Code) + R;
                 foreach (string u in d.Usage) left += " " + c.dim + Lang.L(u) + R;
                 lines.Add(left + Ps.Rep(" ", Math.Max(2, 40 - VLen(left))) + c.soft + Lang.L(d.Desc) + R);
             }
