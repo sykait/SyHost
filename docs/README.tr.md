@@ -560,8 +560,8 @@ Bize inanmak zorunda değilsin. Aşağıdakilerin hepsi kontrol edilebilir:
 - **Kendin tara.** Exe'yi [VirusTotal](https://www.virustotal.com/)'a yükle ya da SHA-256'sını
   [VirusTotal aramasına](https://www.virustotal.com/gui/home/search) yapıştır; onlarca tarayıcının ne dediğini görürsün. İmzasız ve tanınmayan her
   programı bir iki tarayıcı işaretleyebilir; öyle olursa aşağıya bak.
-- **1.3.5 için VirusTotal sayfaları (önceki sürüm; 1.3.9'unkiler derlendikten sonra eklenir)** (SHA-256 ile): [SyHost-1.3.5.exe](https://www.virustotal.com/gui/file/825254e60a3662d7085b985b349482b33c434c84e854ee702b33e7e48ca8e5bf) ·
-  [SyHost-Legacy-1.3.5.exe](https://www.virustotal.com/gui/file/b2a0eb787be25367e9c455fde89e020ddb0ae18b529c9ca5b308c3c74c4a093f). VirusTotal bir sonuç göstermek için dosyanın bir kez yüklenmiş olmasını ister;
+- **1.3.9 için VirusTotal sayfaları** (SHA-256 ile): [SyHost-1.3.9.exe](https://www.virustotal.com/gui/file/ee16842592968aa6172aa69243146d144906d1ed84518656cefee18f63d7722a) ·
+  [SyHost-Legacy-1.3.9.exe](https://www.virustotal.com/gui/file/3b913f93cda610a946640d65a05392f6d88a6cc9239ee403f8ee44306e2931c9). VirusTotal bir sonuç göstermek için dosyanın bir kez yüklenmiş olmasını ister;
   bu yüzden sayfa taranana kadar "Item not found" diyebilir. Exe'yi kendin yükleyip gösterdiği SHA-256'yı yukarıdakiyle karşılaştırabilirsin.
 - **Her sürümde Microsoft Defender çalıştırılır:** `tests\av\Test-Defender.ps1` betikleri ve iki exe'yi tarar,
   `tests\av\Test-Lint.ps1` ise kötü amaçlı yazılımın sık kullandığı kalıplar (gizli kabuk, kodlanmış komut, metinden kod üretme,

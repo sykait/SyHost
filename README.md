@@ -564,8 +564,8 @@ Nobody has to take our word for it. Every point below can be checked:
 - **Scan it yourself.** Upload the exe to [VirusTotal](https://www.virustotal.com/) or paste its SHA-256 into
   [VirusTotal's search](https://www.virustotal.com/gui/home/search) to see what dozens of engines say. A few engines flag any
   unsigned, unknown program; if one does, see below.
-- **VirusTotal pages for 1.3.5 (the previous release; the 1.3.9 pages are added after it is built)** (by SHA-256): [SyHost-1.3.5.exe](https://www.virustotal.com/gui/file/825254e60a3662d7085b985b349482b33c434c84e854ee702b33e7e48ca8e5bf) ·
-  [SyHost-Legacy-1.3.5.exe](https://www.virustotal.com/gui/file/b2a0eb787be25367e9c455fde89e020ddb0ae18b529c9ca5b308c3c74c4a093f). VirusTotal only shows a result once someone has uploaded
+- **VirusTotal pages for 1.3.9** (by SHA-256): [SyHost-1.3.9.exe](https://www.virustotal.com/gui/file/ee16842592968aa6172aa69243146d144906d1ed84518656cefee18f63d7722a) ·
+  [SyHost-Legacy-1.3.9.exe](https://www.virustotal.com/gui/file/3b913f93cda610a946640d65a05392f6d88a6cc9239ee403f8ee44306e2931c9). VirusTotal only shows a result once someone has uploaded
   the file, so a page may say "Item not found" until it has been scanned once; upload the exe there yourself and compare the
   SHA-256 it shows with the one above.
 - **Microsoft Defender is run on every release** by `tests\av\Test-Defender.ps1` (scripts and both exes), and

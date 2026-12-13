@@ -564,8 +564,8 @@ SyHost はごく普通のプログラムで、そのとおりに振る舞うよ�
 - **自分でスキャンします。** exe を [VirusTotal](https://www.virustotal.com/) にアップロードするか、SHA-256 を
   [VirusTotal の検索](https://www.virustotal.com/gui/home/search)に貼り付けると、多数のエンジンの判定が見られます。署名がなく知られていないプログラムは、
   一部のエンジンが警告することがあります。その場合は下をご覧ください。
-- **1.3.5 の VirusTotal ページ (前のバージョン。1.3.9 はビルド後に追加)** (SHA-256 で検索): [SyHost-1.3.5.exe](https://www.virustotal.com/gui/file/825254e60a3662d7085b985b349482b33c434c84e854ee702b33e7e48ca8e5bf) ·
-  [SyHost-Legacy-1.3.5.exe](https://www.virustotal.com/gui/file/b2a0eb787be25367e9c455fde89e020ddb0ae18b529c9ca5b308c3c74c4a093f)。VirusTotal はファイルが一度アップロードされて初めて結果を表示するため、
+- **1.3.9 の VirusTotal ページ** (SHA-256 で検索): [SyHost-1.3.9.exe](https://www.virustotal.com/gui/file/ee16842592968aa6172aa69243146d144906d1ed84518656cefee18f63d7722a) ·
+  [SyHost-Legacy-1.3.9.exe](https://www.virustotal.com/gui/file/3b913f93cda610a946640d65a05392f6d88a6cc9239ee403f8ee44306e2931c9)。VirusTotal はファイルが一度アップロードされて初めて結果を表示するため、
   スキャン前は「Item not found」と表示されることがあります。exe を自分でアップロードし、表示される SHA-256 を上記と比べてください。
 - **リリースごとに Microsoft Defender を実行します。** `tests\av\Test-Defender.ps1` がスクリプトと両方の exe をスキャンし、
   `tests\av\Test-Lint.ps1` は、マルウェアがよく使うパターン (隠しシェル、エンコードされたコマンド、文字列からのコード生成、
