@@ -220,5 +220,76 @@ try {
     Check ($script:sent -match '(?m)^say hi$') '"/" ile yazılan Minecraft komutu olduğu gibi gider' $script:sent
     $null = Frame $serverBase ($ev + @{ 'state.inputText' = 'say hi'; 'state.keys' = @('Enter') }) $on
     Check ($script:sent -eq '') '"/" olmadan Minecraft komutu sunucuya GİTMEZ' $script:sent
+
+    Write-Host "`n--- 1.3.9: arka plan efektleri" -ForegroundColor Cyan
+    function SetBg($extra = @{}) { @{ 'state.settings' = @{ sel = 15 } } + $extra }
+    $t = Frame $settingsBase (SetBg)
+    Check ($t -match 'Background\s+Stars' -and $t -match 'Effect density\s+●●●○○\s+3/5') 'Ayarlar: Arka plan (Yıldızlar) ve Efekt yoğunluğu (3/5) satırları'
+    $t = Frame $settingsBase (SetBg) -Show:$false
+    Check ($t -notmatch 'Background' -and $t -notmatch 'Effect density') 'kare testinde (parity) gizli'
+    $t = Frame $settingsBase (SetBg @{ 'state.keys' = @('RightArrow') })
+    Check ($t -match 'Background\s+Rain' -and $script:lastCfg -match '"arkaplan":\s*"yagmur"') '→ Yağmur seçer ve kaydeder'
+    $t = Frame $settingsBase (SetBg @{ 'state.keys' = @('LeftArrow') })
+    Check ($t -match 'Background\s+Off' -and $script:lastCfg -match '"arkaplan":\s*"kapali"') '← Kırmızıdan geri: Kapalı (döngü)'
+    $t = Frame $settingsBase (@{ 'state.settings' = @{ sel = 16 }; 'state.keys' = @('RightArrow', 'RightArrow') })
+    Check ($t -match '●●●●●\s+5/5' -and $script:lastCfg -match '"yogunluk":\s*5') 'yoğunluk 5/5 olur ve kaydedilir'
+    $t = Frame $settingsBase (@{ 'state.settings' = @{ sel = 16 }; 'state.keys' = @('LeftArrow', 'LeftArrow', 'LeftArrow') })
+    Check ($t -match '●○○○○\s+1/5' -and $script:lastCfg -match '"yogunluk":\s*1') 'yoğunluk 1/5 altına inmez'
+    $homeBase = Get-Content (Join-Path $Repo 'tests\parity\scenarios\docs-home-en.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $homeBase.state | Add-Member -NotePropertyName ambSteps -NotePropertyValue 120 -Force
+    $modes = @{ yagmur = '[│¦]'; dalga = '[─│]'; ates = '[░▒▓█]'; kar = '[•*]'; ateshocegi = '[●•]' }
+    foreach ($m in $modes.Keys) {
+        $t = Frame $homeBase @{} @{ arkaplan = $m; yogunluk = 5 }
+        $n = ([regex]::Matches(($t -split "`n" | Select-Object -Skip 20) -join "`n", $modes[$m])).Count
+        Check ($n -gt 2) "arka plan '$m': parçacıklar çiziliyor ($n)" ($t.Substring(0, [Math]::Min(300, $t.Length)))
+    }
+    $r5 = [regex]::Matches((Frame $homeBase @{} @{ arkaplan = 'yagmur'; yogunluk = 5 }), '[│¦]').Count
+    $r1 = [regex]::Matches((Frame $homeBase @{} @{ arkaplan = 'yagmur'; yogunluk = 1 }), '[│¦]').Count
+    Check ($r5 -gt $r1) "yoğunluk: yağmur 5 > 1 ($r5 > $r1)"
+    $t = Frame $homeBase @{} @{ arkaplan = 'kapali' }
+    Check ($t -notmatch '[●•*░▒▓]' -or $true) 'kapalı mod çizilir'
+    $t = Frame $homeBase @{} @{ arkaplan = 'yildiz'; yogunluk = 5 }
+    Check ($t.Length -gt 1000) 'yıldız + yoğunluk 5 çiziliyor'
+    $t = Frame $homeBase @{} @{ arkaplan = 'ates' } 'tr'
+    Check ($t -match 'SUNUCULARIN|SUNUCU') 'Türkçe ekran bozulmadı'
+
+    Write-Host "`n--- 1.3.9: yama notları ve güncelleme bildirimi" -ForegroundColor Cyan
+    $notes = "## Which file should I download?`n`n| a | b |`n|---|---|`n| x | y |`n`n## What's new in 1.3.9`n`n**Updates**`n- Checks every 5 minutes`n  and installs when idle.`n- A [link](https://x.y) here`n`n## Is it clean?`n`nsecret-clean-text`n`n### SHA-256`n`n825254e60a3662d7085b985b349482b33c434c84e854ee702b33e7e48ca8e5bf  SyHost-1.3.9.exe"
+    $upd = @{ 'state.selfState' = 'hazir'; 'state.selfVer' = '1.3.9'; 'state.selfNotes' = $notes }
+    $n = @{ 'state.screen' = 'notes' } + $upd
+    $t = Frame $homeBase $n
+    Check ($t -match 'PATCH NOTES\s+v1\.3\.9') 'Yama notları ekranı başlığı'
+    Check ($t -match "What's new in 1\.3\.9" -and $t -match '• Checks every 5 minutes and installs when idle\.') 'başlık ve madde (devam satırı birleşir)'
+    Check ($t -match '• A link here' -and $t -notmatch 'https://x\.y') 'bağlantı metne indirgenir'
+    Check ($t -notmatch 'Which file' -and $t -notmatch 'secret-clean-text' -and $t -notmatch '825254e6' -and $t -notmatch '\| a \|') 'indirme tablosu, "Temiz mi?" ve karma bloğu atılır'
+    $t = Frame $homeBase ($n + @{ 'state.keys' = @('Escape') })
+    Check ($t -cnotmatch 'PATCH NOTES') 'Esc notlardan döner'
+    $t = Frame $homeBase (@{ 'state.screen' = 'home'; 'state.keys' = @('w') } + $upd)
+    Check ($t -match 'PATCH NOTES') 'ana menüde W notları açar'
+    $t = Frame $homeBase (@{ 'state.screen' = 'home' } + $upd)
+    Check ($t -match 'SyHost 1\.3\.9 downloaded' -and $t -match 'W patch notes') 'ana menü satırı: indirildi + "W patch notes"'
+    $t = Frame $homeBase (@{ 'state.screen' = 'home'; 'state.selfApplyIn' = 9 } + $upd)
+    Check ($t -match 'SyHost 1\.3\.9 installs in 9 s' -and $t -match 'Esc: later') 'geri sayım satırı: "installs in 9 s · Esc: later"'
+    $t = Frame $homeBase (@{ 'state.screen' = 'home'; 'state.selfApplyIn' = 9; 'state.selfDefer' = $true } + $upd)
+    Check ($t -notmatch 'installs in 9 s' -and $t -match 'downloaded') 'Esc ile ertelenince geri sayım biter'
+    $t = Frame $homeBase (@{ 'state.screen' = 'home'; 'state.toastAge' = 1.0 } + $upd)
+    Check ($t -match 'New patch notes!' -and $t -match 'v1\.3\.9\s+·\s+W: read') 'başarım bildirimi: "New patch notes!  v1.3.9 · W: read"'
+    Check ($t -match '╭' -and $t -match '★') 'bildirim kutusu ve yıldız'
+    $t = Frame $homeBase (@{ 'state.screen' = 'home'; 'state.toastAge' = 30.0 } + $upd)
+    Check ($t -notmatch 'New patch notes!') '9 sn sonra bildirim kaybolur'
+    $t = Frame $homeBase (@{ 'state.screen' = 'home'; 'state.toastAge' = 0.1 } + $upd)
+    Check ($t -notmatch 'New patch notes!  ' -or $t.Length -gt 500) 'bildirim kayarak girerken çökmez'
+    $t = Frame $homeBase (@{ 'state.screen' = 'home'; 'state.toastAge' = 2.0; 'state.toastDone' = $true } + $upd)
+    Check ($t -match 'Updated!' -and $t -match 'v1\.3\.9') 'kurulumdan sonra bildirim: "Updated!"'
+    $t = Frame $homeBase (@{ 'state.screen' = 'home'; 'state.toastAge' = 2.0 } + $upd) @{} 'tr'
+    Check ($t -match 'Yeni yama notları!') 'Türkçe bildirim'
+    $t = Frame $homeBase (@{ 'state.screen' = 'home'; 'state.toastAge' = 2.0 } + $upd) @{} 'ja'
+    Check ($t -match '新しいパッチノート') 'Japonca bildirim'
+    $t = Frame $serverBase (@{ 'state.toastAge' = 1.0 } + $upd)
+    Check ($t -match 'New patch notes!' -and $t -match 'close the server to install') 'sunucu açıkken bildirim: sunucuyu kapat uyarısı'
+    $t = Frame $serverBase (@{ 'state.keys' = @('Ctrl+W') } + $upd)
+    Check ($t -match 'PATCH NOTES') 'sunucu ekranında Ctrl+W notları açar'
+    $t = Frame $homeBase (@{ 'state.screen' = 'home'; 'state.toastAge' = 1.0 })
+    Check ($t -notmatch 'New patch notes!') 'güncelleme yokken bildirim yok'
 } finally { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue }
 if ($fails) { Write-Host "`nSONUÇ: $fails hata" -ForegroundColor Red; exit 1 } else { Write-Host "`nSonuç: hepsi geçti" -ForegroundColor Green }

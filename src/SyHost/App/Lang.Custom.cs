@@ -68,6 +68,36 @@ static partial class Lang
         Tx("{oyuncu} oyundan ayrıldı.", "{oyuncu} left the game.", "{oyuncu} が退出しました。");
         Tx("{sunucu} beklenmedik şekilde kapandı.", "{sunucu} closed unexpectedly.", "{sunucu} が予期せず停止しました。");
         Tx("dene", "try", "試す"); Tx("varsayılan", "default", "初期設定"); Tx("kaydet", "save", "保存");
+        // ---------- 1.3.9: güncelleme bildirimi, yama notları ----------
+        Tx("Yeni yama notları! v{0}", "New patch notes! v{0}", "新しいパッチノート！ v{0}");
+        Tx("SyHost güncellemesi hazır.", "The SyHost update is ready.", "SyHost のアップデートの準備ができました。");
+        Tx("Güncellemek için sunucuyu kapat.", "Close the server to update.", "更新するにはサーバーを停止してください。");
+        Tx("Yeni yama notları!", "New patch notes!", "新しいパッチノート！");
+        Tx("Güncellendi!", "Updated!", "アップデート完了！");
+        Tx("W: oku", "W: read", "W: 読む");
+        Tx("sunucuyu kapat, kurulsun", "close the server to install", "サーバーを止めるとインストール");
+        Tx("{0} sn sonra kurulur · Esc", "installs in {0} s · Esc", "{0} 秒後にインストール · Esc");
+        Tx("indirildi", "downloaded", "ダウンロード済み");
+        Tx("indiriliyor...", "downloading...", "ダウンロード中...");
+        Tx("SyHost {0} hazır", "SyHost {0} is ready", "SyHost {0} の準備完了");
+        Tx(" · kurmak için sunucuyu kapat", " · stop the server to install", " · インストールするにはサーバーを停止");
+        Tx("SyHost {0} kuruluyor · {1} sn", "SyHost {0} installs in {1} s", "SyHost {0} を {1} 秒後にインストール");
+        Tx(" · Esc: sonra", " · Esc: later", " · Esc: あとで");
+        Tx("SyHost {0} indirildi", "SyHost {0} downloaded", "SyHost {0} をダウンロードしました");
+        Tx(" · bir sonraki açılışta kurulur", " · installs the next time you open SyHost", " · 次回起動時にインストール");
+        Tx("SyHost {0} kuruldu", "SyHost {0} installed", "SyHost {0} をインストールしました");
+        Tx("yama notları", "patch notes", "パッチノート");
+        Tx("YAMA NOTLARI", "PATCH NOTES", "パッチノート");
+        Tx("Bu sürümde not yok.", "There are no notes for this version.", "このバージョンのノートはありません。");
+        Tx("kaydır", "scroll", "スクロール"); Tx("sayfa", "page", "ページ");
+        // ---------- 1.3.9: arka plan efektleri ----------
+        Tx("Arka plan", "Background", "背景");
+        Tx("Menülerdeki arka plan: yıldızlar, yağmur, su dalgaları, ateş, kar, ateş böcekleri ya da kapalı. ← → ile seç; arkada hemen görürsün.", "The background of the menus: stars, rain, water ripples, fire, snow, fireflies or off. Pick with ← →; you see it behind at once.", "メニューの背景: 星、雨、水の波紋、炎、雪、蛍、またはオフ。← → で選ぶと、すぐ後ろに表示されます。");
+        Tx("Efekt yoğunluğu", "Effect density", "エフェクトの密度");
+        Tx("Arka plan efektinin yoğunluğu: 1 (az) - 5 (çok). 3 varsayılandır. ← → ile ayarla.", "How dense the background effect is: 1 (few) to 5 (many). 3 is the default. Adjust with ← →.", "背景エフェクトの密度: 1 (少ない) ～ 5 (多い)。初期値は 3。← → で調整します。");
+        Tx("Yıldızlar", "Stars", "星"); Tx("Yağmur", "Rain", "雨"); Tx("Su dalgaları", "Water ripples", "水の波紋"); Tx("Ateş", "Fire", "炎");
+        Tx("Kapalı", "Off", "オフ");
+        Tx("Kar", "Snow", "雪"); Tx("Ateş böcekleri", "Fireflies", "蛍");
         // ---------- Komut kuralı: / ----------
         Tx("Bilinmeyen komut: '{0}'. Minecraft komutu için başına / koy: /{0}", "Unknown command: '{0}'. For a Minecraft command start with /: /{0}", "不明なコマンド: '{0}'。Minecraft のコマンドは先頭に / を付けます: /{0}");
     }

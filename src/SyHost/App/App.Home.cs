@@ -59,6 +59,8 @@ sealed partial class App
         // E: eklentiler (yalnızca Modern)
         if (LetterKey(k) == ConsoleKey.E && !ctrl && ShowSelf) { OpenPlugins(); return; }
         if (LetterKey(k) == ConsoleKey.M && !ctrl && ShowSelf) { OpenMcp(); return; }
+        // W: yeni sürümün (ya da az önce kurulanın) yama notları
+        if (LetterKey(k) == ConsoleKey.W && !ctrl && SelfNotes != null) { OpenNotes(); return; }
         // G (Türkçe) / U: seçili sunucunun mod paketini güncelle
         if ((LetterKey(k) == ConsoleKey.G || LetterKey(k) == ConsoleKey.U) && !ctrl) { if (HomeSel < Servers.Count && Allow("homeEnter", 800)) StartUpdate(Servers[HomeSel]); return; }
         if (k.Key == ConsoleKey.L && !ctrl) { if (Allow("lang", 1500)) SwitchLanguage(); return; }

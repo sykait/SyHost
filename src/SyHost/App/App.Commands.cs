@@ -208,6 +208,8 @@ sealed partial class App
     // ---------- Tuşlar ----------
     private partial void HandleKey(ConsoleKeyInfo k)
     {
+        // Güncelleme geri sayımı sürerken Esc: bu oturumda kendiliğinden kurma
+        if (k.Key == ConsoleKey.Escape && SelfApplyAt != null && (Screen == "home" || Screen == "server")) { SelfDefer = true; SelfApplyAt = null; Dirty = true; return; }
         // Atanmış tuşlar (Ayarlar > Tuşlar): sunucu ve ana menüde basılan tuş eyleminin varsayılan tuşuna çevrilir
         if (Cfg.tuslar != null && Cfg.tuslar.Count > 0 && (Screen == "server" || Screen == "home"))
         {
@@ -237,6 +239,7 @@ sealed partial class App
             case "mcp": HandleMcpKey(k, ctrl); return;
             case "keys": HandleKeysKey(k, ctrl); return;
             case "events": HandleEventsKey(k, ctrl); return;
+            case "notes": HandleNotesKey(k); return;
         }
         // --- sunucu ekranı ---
         if (Mode == "closing") return;
@@ -334,6 +337,7 @@ sealed partial class App
                 }
                 return;
         }
+        if (ctrl && k.Key == ConsoleKey.W && SelfNotes != null) { OpenNotes(); return; }
         if (ctrl && k.Key == ConsoleKey.C) { InputText = ""; SugSel = 0; TabBase = null; return; }
         if (ctrl && k.Key == ConsoleKey.L) { Log.Clear(); Scroll = 0; return; }
         if (k.KeyChar >= 32)

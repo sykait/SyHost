@@ -48,6 +48,7 @@ arkadaşların internetten bağlansın, yedeklerin kendiliğinden alınsın. Hep
 - **Konsol süzgeçleri:** Genel · Uyarılar · Hatalar (Ctrl+1/2/3, F8). Bilinen sorunlar sade cümle ve "ne yapmalı"
   ipucuyla görünür; **Ctrl+E** son uyarı ya da hatanın tüm ayrıntısını açar.
 - **Sana göre ayarlanır** (SyHost Modern, 1.3.5+): kısayol tuşlarını değiştir, 6 vurgu renginden seç, sunucu olaylarına mesaj ve ses ver.
+- **Canlı arka plan** (SyHost Modern, 1.3.9+): kayan yıldızlar (varsayılan), dalgalanan yağmur, su dalgaları, ateş, kar ya da ateş böcekleri; yoğunluk 1-5.
 - **Kendini günceller** (SyHost Modern, 1.3.0+): Ayarlar'da Otomatik, Sor ya da Kapalı; her indirme SHA-256 ile denetlenir.
 - **Eklentiler** (E): filtreli Resmî ve Topluluk listesi. İlk resmî eklenti, RAM temizleyici [FRS](https://github.com/veyselpavyoncuoglu/FRS).
 - **MCP sunucusu** (M): Claude Code gibi bir yapay zekâ aracının SyHost'u senin gibi görmesini ve yönetmesini sağlar. Varsayılan kapalı, yalnızca bu bilgisayar.
@@ -91,8 +92,8 @@ arkadaşların internetten bağlansın, yedeklerin kendiliğinden alınsın. Hep
 
 | Sürüm | Dosya | Kimin için |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.3.5.exe`** | **Herkes için (önerilen).** C# ile yazılmış yeni sürüm. |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.5.exe` | Aynı uygulamanın eski PowerShell sürümü (Windows'la birlikte gelen PowerShell'de çalışır). Betikleri okuyabilmek isteyenler için. |
+| **SyHost Modern (C#)** | **`SyHost-1.3.9.exe`** | **Herkes için (önerilen).** C# ile yazılmış yeni sürüm. |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.9.exe` | Aynı uygulamanın eski PowerShell sürümü (Windows'la birlikte gelen PowerShell'de çalışır). Betikleri okuyabilmek isteyenler için. |
 
 SyHost Modern ve SyHost Legacy aynı görünür ve aynı çalışır; ekrandaki sürüm satırında yalnızca `C#` ya da `Terminal` yazar. İkisi de
 aynı klasörde aynı dosyaları kullanır, istersen sonra öbürüne geçebilirsin. Her biri tek bir dosyadır, başka hiçbir
@@ -418,6 +419,8 @@ Ana menüde **F9**'a bas. Her değişiklik hemen kaydedilir.
 | Güncelleme | Otomatik (varsayılan), Sor ya da Kapalı. Otomatik, yeni SyHost'u arka planda indirir ve SyHost'u bir sonraki açışında kurar |
 | Vurgu rengi | Ekranların ana rengi: Kırmızı (varsayılan), Turuncu, Yeşil, Turkuaz, Mavi ya da Mor. Gri ve beyaz tonlar değişmez |
 | Tuşlar | İşlev tuşlarını (F1, F2, F7…) değiştir: satırda Enter'a bas, sonra yeni tuşa bas (F1-F12, Ctrl+harf ya da Alt+harf). Del varsayılanı geri getirir |
+| Arka plan | Menülerin hareketli arka planı: Yıldızlar (varsayılan), Yağmur, Su dalgaları, Ateş, Kar, Ateş böcekleri ya da Kapalı. Listenin arkasında hemen görürsün |
+| Efekt yoğunluğu | Kaç yıldız, damla, alev... 1 (az) - 5 (çok); 3 varsayılandır |
 | Sunucu olayları | Sunucu kapanırken, açılınca, oyuncu girip çıkınca ya da çökünce mesaj ve ses. Hepsi varsayılan olarak kapalı |
 | Klasörü aç | SyHost klasörünü Explorer'da açar |
 | SyHost'u kaldır | Bkz. [Kaldırma](#kaldirma) |
@@ -440,11 +443,19 @@ Oyuncu adları ve ses kimlikleri sunucuya gitmeden denetlenir; tuhaf bir ad komu
 
 ## Güncelleme
 
-**1.3.0'dan itibaren SyHost kendini günceller.** Açılışta ve 6 saatte bir GitHub'dan son sürüme bakar. **Ayarlar → Güncelleme**'den ne
-olacağını seçersin: *Otomatik* (varsayılan) indirir ve SyHost'u bir sonraki açışında kurar, *Sor* yalnızca haber verir, *Kapalı* hiç
-bakmaz. İndirilen dosya, sürüm sayfasındaki SHA-256'ya, boyuta ve kendi sürüm numarasına karşı denetlenir; bir şey tutmazsa hiçbir şey
-değişmez. Sunucu açıkken ya da kurulum sürerken hiçbir şey değiştirilmez ve SyHost asla eski bir sürüme dönmez. Yeni sürüm hazırsa
-ana menüde logonun altında bir satır görünür. 1.3.0'dan önceki sürümlerde güncelleyici yoktur: onları bir kez elle güncelle.
+**1.3.0'dan itibaren SyHost kendini günceller; 1.3.9'dan itibaren hemen yapar.** SyHost açılışta ve **5 dakikada bir** GitHub'dan son sürüme bakar
+(GitHub'ın "değişmedi" cevabını kullanır, bu yüzden çok hafiftir). Bir sürüm yayınlandığı an 1.3.9 ve üstü olanlara dakikalar içinde ulaşır;
+1.3.0-1.3.5 sürümleri 6 saatte bir bakar ve yalnızca bir sonraki açılışta kurar. **Ayarlar → Güncelleme**'den ne olacağını seçersin:
+- *Otomatik* (varsayılan): indirir ve denetler, başarım tarzı küçük bir bildirim gösterir (**★ Yeni yama notları! v1.3.9**), sunucu çalışmıyorsa ve kurulum
+  sürmüyorsa 15 saniye sonra kendini kapatıp yeni sürümle yeniden açar (**Esc** bu oturum için erteler). Sunucu açıksa ona dokunmaz: bildirim sunucuyu
+  kapatmanı söyler, sunucu kapanır kapanmaz güncelleme kurulur.
+- *Sor*: yalnızca haber verir; Ayarlar'da Enter ile kurarsın.
+- *Kapalı*: hiç bakmaz.
+
+Yeni sürümün yama notlarını okumak için ana menüde **W**'ye (sunucu ekranında **Ctrl+W**) bas; güncellemeden sonra aynı bildirim **Güncellendi!** der ve
+**W** az önce aldığın sürümün notlarını açar. İndirilen dosya, sürüm sayfasındaki SHA-256'ya, boyuta ve kendi sürüm numarasına karşı denetlenir; bir şey
+tutmazsa hiçbir şey değişmez ve SyHost asla eski bir sürüme dönmez. Her adım `Data\guncelleme.log` dosyasına yazılır; güncelleme gelmezse nedenini görebilirsin.
+1.3.0'dan önceki sürümlerde güncelleyici yoktur: onları bir kez elle güncelle.
 
 Elle güncellemek için:
 
@@ -545,11 +556,11 @@ Bize inanmak zorunda değilsin. Aşağıdakilerin hepsi kontrol edilebilir:
 - **Exe açıkta derlenir.** Releases sayfasındaki dosyaları özel bir bilgisayar değil, GitHub Actions
   ([`release.yml`](../.github/workflows/release.yml)) etiketli commit'ten derler. Testler geçmezse sürüm yayınlanmaz.
 - **Karmayı karşılaştır.** Sürüm notlarının sonunda her exe'nin SHA-256'sı yazar. PowerShell'de
-  `Get-FileHash .\SyHost-1.3.5.exe` aynı değeri vermeli.
+  `Get-FileHash .\SyHost-1.3.9.exe` aynı değeri vermeli.
 - **Kendin tara.** Exe'yi [VirusTotal](https://www.virustotal.com/)'a yükle ya da SHA-256'sını
   [VirusTotal aramasına](https://www.virustotal.com/gui/home/search) yapıştır; onlarca tarayıcının ne dediğini görürsün. İmzasız ve tanınmayan her
   programı bir iki tarayıcı işaretleyebilir; öyle olursa aşağıya bak.
-- **1.3.5 için VirusTotal sayfaları** (SHA-256 ile): [SyHost-1.3.5.exe](https://www.virustotal.com/gui/file/825254e60a3662d7085b985b349482b33c434c84e854ee702b33e7e48ca8e5bf) ·
+- **1.3.5 için VirusTotal sayfaları (önceki sürüm; 1.3.9'unkiler derlendikten sonra eklenir)** (SHA-256 ile): [SyHost-1.3.5.exe](https://www.virustotal.com/gui/file/825254e60a3662d7085b985b349482b33c434c84e854ee702b33e7e48ca8e5bf) ·
   [SyHost-Legacy-1.3.5.exe](https://www.virustotal.com/gui/file/b2a0eb787be25367e9c455fde89e020ddb0ae18b529c9ca5b308c3c74c4a093f). VirusTotal bir sonuç göstermek için dosyanın bir kez yüklenmiş olmasını ister;
   bu yüzden sayfa taranana kadar "Item not found" diyebilir. Exe'yi kendin yükleyip gösterdiği SHA-256'yı yukarıdakiyle karşılaştırabilirsin.
 - **Her sürümde Microsoft Defender çalıştırılır:** `tests\av\Test-Defender.ps1` betikleri ve iki exe'yi tarar,
@@ -565,7 +576,7 @@ SyHost henüz dijital olarak imzalı değil; bu yüzden SmartScreen ilk açılı
 görmediği bir dosyaya karşı fazladan temkinli olabilir. Seninki SyHost'u işaretlerse:
 
 1. Dosyanın gerçek olduğunu denetle: SHA-256 değeri sürüm notlarının sonundakiyle aynı olmalı
-   (PowerShell'de: `Get-FileHash .\SyHost-1.3.5.exe`).
+   (PowerShell'de: `Get-FileHash .\SyHost-1.3.9.exe`).
 2. Üreticisine yanlış tespit olarak bildir. Microsoft Defender için:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission) ("yanlış algılandı").
 3. Başkaları da bilsin diye GitHub'da bir issue aç.
@@ -603,7 +614,7 @@ NeoForge, Forge ve Fabric için Modrinth `.mrpack` paketleri. Paketin istediği 
 yoksa indirilir.
 
 **Hangi sürümü indirmeliyim?**
-SyHost Modern'i, yani `SyHost-1.3.5.exe`'yi. SyHost Legacy (Terminal), PowerShell betiklerini okumayı sevenler için aynı uygulamadır.
+SyHost Modern'i, yani `SyHost-1.3.9.exe`'yi. SyHost Legacy (Terminal), PowerShell betiklerini okumayı sevenler için aynı uygulamadır.
 
 **Mac ya da Linux?**
 Yalnızca Windows 10 ve 11.

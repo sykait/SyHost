@@ -43,6 +43,10 @@ public sealed class Settings
     public string guncelleme { get; set; }
     /// <summary>Vurgu rengi: null/"kirmizi" (varsayılan), turuncu, yesil, turkuaz, mavi, mor. Yalnızca Modern.</summary>
     public string vurgu { get; set; }
+    /// <summary>Arka plan efekti: null/"yildiz" (varsayılan), yagmur, dalga, ates, kar, ateshocegi, kapali. Yalnızca Modern.</summary>
+    public string arkaplan { get; set; }
+    /// <summary>Efekt yoğunluğu 1-5 (null: 3). Yalnızca Modern.</summary>
+    public int? yogunluk { get; set; }
     /// <summary>Tuş atamaları (eylem -> "F7", "Ctrl+K"). Boşsa varsayılanlar. Yalnızca Modern.</summary>
     public Dictionary<string, string> tuslar { get; set; }
     /// <summary>Sunucu olayları (olay kimliği -> ayar). Yalnızca Modern.</summary>

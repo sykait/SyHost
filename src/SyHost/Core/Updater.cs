@@ -6,6 +6,7 @@
 //  Test için: SYHOST_UPDATE_API ortam değişkeni API adresini değiştirir (yalnızca 127.0.0.1'e izin verilir).
 // =====================================================================
 using System.Net.Http;
+using System.Text;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -95,17 +96,78 @@ static class Updater
     static string Str(JsonElement e, string p) => e.TryGetProperty(p, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     static bool Bool(JsonElement e, string p) => e.TryGetProperty(p, out JsonElement v) && v.ValueKind == JsonValueKind.True;
 
+    // Son bakışın ETag'i ve cevabı: değişmediyse GitHub 304 döner (bu istekler GitHub'ın saatlik sınırına sayılmaz)
+    static string etag, etagJson;
+    static readonly object etagLock = new();
+
+    /// <summary>Test için: yalnızca sahte GitHub'a bakılırken SYHOST_UPDATE_AS şimdiki sürüm yerine geçer.</summary>
+    public static string CurrentFor(string current)
+    {
+        string v = Environment.GetEnvironmentVariable("SYHOST_UPDATE_AS");
+        return Overridden && ParseVersion(v) != null ? v : current;
+    }
+
     /// <summary>GitHub'dan son sürüme bak. Yeni sürüm yoksa null.</summary>
     public static UpdateRelease Check(string current)
     {
+        current = CurrentFor(current);
         try
         {
             using HttpClient h = Http(current);
             h.Timeout = TimeSpan.FromSeconds(20);
-            return Parse(h.GetStringAsync(Api + "/releases/latest").GetAwaiter().GetResult(), current);
+            using var req = new HttpRequestMessage(HttpMethod.Get, Api + "/releases/latest");
+            lock (etagLock) { if (etag != null) req.Headers.TryAddWithoutValidation("If-None-Match", etag); }
+            using HttpResponseMessage resp = h.SendAsync(req).GetAwaiter().GetResult();
+            string json;
+            if (resp.StatusCode == System.Net.HttpStatusCode.NotModified) { lock (etagLock) json = etagJson; }
+            else
+            {
+                resp.EnsureSuccessStatusCode();
+                json = resp.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                lock (etagLock) { etag = resp.Headers.ETag?.Tag; etagJson = etag != null ? json : null; }
+            }
+            if (json == null) throw new UpdateError("GitHub boş cevap verdi");
+            return Parse(json, current);
         }
         catch (UpdateError) { throw; }
         catch (Exception ex) { throw new UpdateError(ex.Message); }
+    }
+
+    /// <summary>Sürüm notundan okunacak kısım: indirme tablosu, "Temiz mi?" ve karma bloğu atılır; işaretler sadeleştirilir.
+    /// Satırlar: "# başlık" (başlık), "• madde", düz metin. Boş satırlar korunur.</summary>
+    public static List<string> PatchNotes(string body)
+    {
+        var res = new List<string>();
+        if (string.IsNullOrWhiteSpace(body)) return res;
+        bool skip = false, fence = false;
+        foreach (string raw in body.Replace("\r", "").Split('\n'))
+        {
+            string l = raw.TrimEnd();
+            if (l.TrimStart().StartsWith("```", StringComparison.Ordinal)) { fence = !fence; continue; }
+            if (fence) continue;
+            if (l.StartsWith("## ", StringComparison.Ordinal) || l.StartsWith("### ", StringComparison.Ordinal))
+            {
+                string t = l.TrimStart('#').Trim();
+                skip = t.StartsWith("Which file", StringComparison.OrdinalIgnoreCase) || t.StartsWith("Is it clean", StringComparison.OrdinalIgnoreCase) || t.StartsWith("SHA-256", StringComparison.OrdinalIgnoreCase);
+                if (!skip) res.Add("# " + Plain(t));
+                continue;
+            }
+            if (skip || l.StartsWith("|", StringComparison.Ordinal) || l.StartsWith("The SHA-256 checksums", StringComparison.Ordinal)) continue;
+            if (l.TrimStart().StartsWith("- ", StringComparison.Ordinal) || l.TrimStart().StartsWith("* ", StringComparison.Ordinal)) { res.Add("• " + Plain(l.TrimStart().Substring(2))); continue; }
+            if (l.StartsWith("  ", StringComparison.Ordinal) && res.Count > 0 && res[res.Count - 1].StartsWith("•", StringComparison.Ordinal)) { res[res.Count - 1] += " " + Plain(l.Trim()); continue; }   // maddenin devamı
+            res.Add(Plain(l.Trim()));
+        }
+        // baştaki/sondaki ve art arda boş satırlar
+        var clean = new List<string>();
+        foreach (string s in res) { if (s.Length == 0 && (clean.Count == 0 || clean[clean.Count - 1].Length == 0)) continue; clean.Add(s); }
+        while (clean.Count > 0 && clean[clean.Count - 1].Length == 0) clean.RemoveAt(clean.Count - 1);
+        return clean;
+    }
+
+    static string Plain(string s)
+    {
+        s = Regex.Replace(s, @"\[([^\]]+)\]\([^)]*\)", "$1");   // [metin](adres) -> metin
+        return s.Replace("**", "").Replace("`", "").Replace("*", "").Trim();
     }
 
     /// <summary>Data\ayarlar.json'daki kip (otomatik, sor, kapali); okunamazsa varsayılan "otomatik".</summary>
@@ -132,13 +194,44 @@ static class Updater
         {
             FetchFile(r.Url, dest, r.Size, current, progress, Overridden);
             Verify(dest, r.Version, r.Sha256, r.Size);
-            File.WriteAllText(SidePath(exe), "{\"version\":\"" + r.Version + "\",\"sha256\":\"" + r.Sha256 + "\",\"size\":" + r.Size + "}");
+            File.WriteAllText(SidePath(exe), SideJson(r), new UTF8Encoding(false));
         }
         catch (Exception ex)
         {
             Discard(exe);
             throw ex is UpdateError ? ex : new UpdateError(ex.Message);
         }
+    }
+
+    static string SideJson(UpdateRelease r)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        {
+            w.WriteStartObject();
+            w.WriteString("version", r.Version); w.WriteString("sha256", r.Sha256); w.WriteNumber("size", r.Size);
+            w.WriteString("notes", (r.Notes ?? "").Length > 20000 ? r.Notes.Substring(0, 20000) : r.Notes ?? "");
+            w.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(ms.ToArray());
+    }
+
+    /// <summary>Yeni sürüm yerine konunca bırakılan iz (sürüm ve notlar): yeni SyHost açılışta "güncellendi" bildirimi gösterir.</summary>
+    public static string AppliedPath(string exe) => exe + ".applied.json";
+
+    /// <summary>Bir önceki açılışta yerine konan sürümün notları; yoksa null. Okununca silinir.</summary>
+    public static (string Version, string Notes)? TakeApplied(string exe)
+    {
+        string p = AppliedPath(exe);
+        try
+        {
+            if (!File.Exists(p)) return null;
+            using JsonDocument d = JsonDocument.Parse(File.ReadAllText(p));
+            var res = (Str(d.RootElement, "version"), Str(d.RootElement, "notes") ?? "");
+            try { File.Delete(p); } catch { }
+            return res.Item1 == null ? null : res;
+        }
+        catch { try { File.Delete(p); } catch { } return null; }
     }
 
     /// <summary>Bir adresi dosyaya indirir (yalnızca https; test için loopback http). Beklenenden büyükse keser. Dosya indirme bitene kadar kilitli tutulur.</summary>
@@ -204,6 +297,7 @@ static class Updater
             File.Move(exe, old);   // çalışan exe'nin adı değiştirilebilir, silinemez
             try { File.Move(neu, exe); }
             catch { try { File.Move(old, exe); } catch { } return false; }
+            try { if (File.Exists(SidePath(exe))) File.Copy(SidePath(exe), AppliedPath(exe), true); } catch { }
             try { File.Delete(SidePath(exe)); } catch { }
             return true;
         }

@@ -41,6 +41,7 @@ friends join over the internet and keep backups, all on one animated terminal sc
   while the server runs, the server finishes saving before it stops. Nothing keeps running after that.
 - **Mini mode** in the corner of the screen (F4 or Ctrl+Alt+K), **hide and show** from anywhere (Ctrl+Alt+G), a tray icon.
 - **Make it yours** (SyHost Modern, 1.3.5+): change the shortcut keys, pick an accent color (6), and set messages and sounds for server events.
+- **Living background** (SyHost Modern, 1.3.9+): shooting stars (default), rain with ripples, water ripples, fire, snow or fireflies, with a density from 1 to 5.
 - **Updates itself** (SyHost Modern, 1.3.0+): Automatic, Ask or Off in Settings; every download is checked by SHA-256.
 - **Plugins** (E): an Official and a Community list with filters. The first official plugin is [FRS](https://github.com/veyselpavyoncuoglu/FRS), a RAM cleaner.
 - **MCP server** (M): lets an AI tool such as Claude Code see and manage SyHost like you do. Off by default, this computer only.
@@ -74,8 +75,8 @@ Get it from the **[Releases page](https://github.com/sykait/SyHost/releases/late
 
 | Edition | File | Who it's for |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.3.5.exe`** | **Everyone (recommended).** The new edition, written in C#. |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.5.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
+| **SyHost Modern (C#)** | **`SyHost-1.3.9.exe`** | **Everyone (recommended).** The new edition, written in C#. |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.9.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
 
 SyHost Modern and SyHost Legacy look and work the same; only the version line on screen says `C#` or `Terminal`. They keep the same
 files in the same folder, so you can switch later. Each one is a single file and there is nothing else to download.
@@ -422,6 +423,8 @@ Press **F9** in the main menu. Every change is saved at once.
 | Updates | Automatic (default), Ask or Off. Automatic downloads a new SyHost in the background and installs it the next time you open SyHost |
 | Accent color | The main color of the screens: Red (default), Orange, Green, Teal, Blue or Purple. Greys and whites stay as they are |
 | Keys | Change the function keys (F1, F2, F7…): press Enter on a line, then the new key (F1-F12, Ctrl+letter or Alt+letter). Del puts the default back |
+| Background | The animated background of the menus: Stars (default), Rain, Water ripples, Fire, Snow, Fireflies or Off. You see it change behind the list |
+| Effect density | How many stars, drops, flames... 1 (few) to 5 (many); 3 is the default |
 | Server events | Message and sound when the server closes, opens, a player joins or leaves, or it crashes. All off by default |
 | Open the folder | Opens the SyHost folder in Explorer |
 | Uninstall SyHost | See [Uninstalling](#uninstalling) |
@@ -443,11 +446,20 @@ Player names and sound ids are checked before they are sent to the server, so a 
 
 ## Updating
 
-**From 1.3.0 on, SyHost updates itself.** At start and every 6 hours it asks GitHub for the newest release. In **Settings → Updates**
-you choose what happens: *Automatic* (default) downloads it and installs it the next time you open SyHost, *Ask* only tells you,
-*Off* never looks. The download is checked against the SHA-256 on the release page, against its size and against its own version
-number; if anything differs nothing changes. Nothing is replaced while a server is running or an install is in progress, and
-SyHost never goes back to an older version. A line under the logo on the main menu tells you when one is ready.
+**From 1.3.0 on, SyHost updates itself, and from 1.3.9 it does it right away.** SyHost asks GitHub for the newest release at start and
+**every 5 minutes** (it uses GitHub's "not modified" answer, so this is very light). The moment a release is published it reaches everyone
+who has 1.3.9 or newer within minutes; versions 1.3.0-1.3.5 look every 6 hours and only install the next time you open SyHost.
+In **Settings → Updates** you choose what happens:
+- *Automatic* (default): downloads and checks it, shows a small achievement-style notice (**★ New patch notes! v1.3.9**), then, when no server is
+  running and nothing is being installed, closes itself and opens again with the new version after 15 seconds (**Esc** postpones it for this session).
+  If a server is running, SyHost does not touch it: the notice says to stop the server, and the update installs as soon as it is stopped.
+- *Ask*: only tells you; press Enter in Settings to install.
+- *Off*: never looks.
+
+Press **W** on the main menu (or **Ctrl+W** on the server screen) to read the patch notes of the new version; after an update the same
+notice says **Updated!** and **W** opens the notes of the version you just got. The download is checked against the SHA-256 on the release page,
+against its size and against its own version number; if anything differs nothing changes, and SyHost never goes back to an older version.
+Every step is written to `Data\guncelleme.log`, so if an update does not arrive you can see why.
 Versions before 1.3.0 have no updater: update them by hand once, as below.
 
 To update by hand:
@@ -548,11 +560,11 @@ Nobody has to take our word for it. Every point below can be checked:
   ([`release.yml`](.github/workflows/release.yml)) from the tagged commit, not on a private computer. The release only
   goes out if the tests pass.
 - **Compare the checksum.** The release notes end with the SHA-256 of each exe. In PowerShell:
-  `Get-FileHash .\SyHost-1.3.5.exe` must print the same value.
+  `Get-FileHash .\SyHost-1.3.9.exe` must print the same value.
 - **Scan it yourself.** Upload the exe to [VirusTotal](https://www.virustotal.com/) or paste its SHA-256 into
   [VirusTotal's search](https://www.virustotal.com/gui/home/search) to see what dozens of engines say. A few engines flag any
   unsigned, unknown program; if one does, see below.
-- **VirusTotal pages for 1.3.5** (by SHA-256): [SyHost-1.3.5.exe](https://www.virustotal.com/gui/file/825254e60a3662d7085b985b349482b33c434c84e854ee702b33e7e48ca8e5bf) ·
+- **VirusTotal pages for 1.3.5 (the previous release; the 1.3.9 pages are added after it is built)** (by SHA-256): [SyHost-1.3.5.exe](https://www.virustotal.com/gui/file/825254e60a3662d7085b985b349482b33c434c84e854ee702b33e7e48ca8e5bf) ·
   [SyHost-Legacy-1.3.5.exe](https://www.virustotal.com/gui/file/b2a0eb787be25367e9c455fde89e020ddb0ae18b529c9ca5b308c3c74c4a093f). VirusTotal only shows a result once someone has uploaded
   the file, so a page may say "Item not found" until it has been scanned once; upload the exe there yourself and compare the
   SHA-256 it shows with the one above.
@@ -569,7 +581,7 @@ SyHost is not code-signed yet, so SmartScreen may warn the first time and a secu
 a file it has never seen. If yours flags SyHost:
 
 1. Check that the file is the real one: its SHA-256 must match the value at the end of the release notes
-   (in PowerShell: `Get-FileHash .\SyHost-1.3.5.exe`).
+   (in PowerShell: `Get-FileHash .\SyHost-1.3.9.exe`).
 2. Report it to the vendor as a false positive. For Microsoft Defender:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission) ("incorrectly detected").
 3. Open an issue on GitHub so others know.
@@ -606,7 +618,7 @@ Modrinth `.mrpack` packs for NeoForge, Forge and Fabric. Java 8, 17, 21 or 25 is
 and your PC doesn't have it.
 
 **Which edition should I take?**
-SyHost Modern, `SyHost-1.3.5.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
+SyHost Modern, `SyHost-1.3.9.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
 
 **Mac or Linux?**
 Windows 10 and 11 only.

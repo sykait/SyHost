@@ -339,13 +339,25 @@ sealed partial class App
     {
         double now = T();
         double dt = Math.Min(0.15, Math.Max(0.0, now - MeteorLastT)); MeteorLastT = now;
+        // Arka plan efekti (Ayarlar > Arka plan): yıldız dışındaki modlar kendi parçacıklarını çizer
+        string amb = AmbMode;
+        if (amb != "yildiz")
+        {
+            TwinkleOn = false;
+            if (amb == "kapali") { AmbLast = amb; MeteorRows = new Dictionary<int, Dictionary<int, string>>(); }
+            else AmbUpdate(W, H, dt, bright);
+            return;
+        }
+        if (AmbLast != "yildiz") { AmbLast = "yildiz"; AmbReset(); }
+        double dens = AmbDens;
+        if (dens != 1.0) { perSec *= dens; maxN = Math.Max(1, Ps.Int(Math.Round(maxN * dens))); }
         TwinkleOn = twinkle;
         // arka plandaki yıldızlar (ekran boyutu değişince yeniden dağıt)
-        string size = W + "," + H;
+        string size = W + "," + H + (dens != 1.0 ? "," + AmbLevel : "");
         if (twinkle && StarsSize != size)
         {
             Stars = new Dictionary<int, List<(int, double)>>(); StarsSize = size;
-            int count = Ps.Int(W * H * 0.010);
+            int count = Ps.Int(W * H * 0.010 * dens);
             for (int i = 0; i < count; i++)
             {
                 int ry = Rnd.Next(0, H);
@@ -667,6 +679,7 @@ sealed partial class App
             case "mcp": rows = RenderMcp(W, H); break;
             case "keys": rows = RenderKeys(W, H); break;
             case "events": rows = RenderEvents(W, H); break;
+            case "notes": rows = RenderNotes(W, H); break;
             default:
             {
                 rows = RenderServer(W, H);
@@ -695,6 +708,7 @@ sealed partial class App
         // Gizli kod efekti (parlama, sarsıntı, piksel patlaması, başarım kutusu)
         double ke = T() - KonamiAt;
         if (ke >= 0 && ke < Fx.Length) frame = Fx.Apply(frame, W, ke, KonamiOx, KonamiOy, Lang.L("Başarım kazanıldı!"), Lang.L("Gizli kod · SyHost Craft"));
+        ApplyToast(frame, W);   // yeni sürüm bildirimi (yalnızca güncelleme olunca)
         Accent.Apply(frame, Cfg.vurgu);   // varsayılan (kırmızı) vurguda hiçbir şey değişmez
         return frame;
     }
@@ -717,7 +731,7 @@ sealed partial class App
 
     bool Animating()
     {
-        if (Ps.In(Screen, "splash", "wizard", "home", "outro", "firstrun", "settings", "uninstall", "profile", "plugins", "mcp", "keys", "events")) return true;
+        if (Ps.In(Screen, "splash", "wizard", "home", "outro", "firstrun", "settings", "uninstall", "profile", "plugins", "mcp", "keys", "events", "notes")) return true;
         if (Screen == "server" && UiMode == "buyuk") return true;
         if (Screen == "server" && (Ps.In(Status, "BASLIYOR", "DURUYOR") || Ps.In(Mode, "closing", "kapat") || BackupStage != null)) return true;
         return false;

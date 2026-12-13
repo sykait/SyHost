@@ -31,13 +31,15 @@ sealed partial class App
         ("vurgu", "SYHOST", "Vurgu rengi", "Arayüzün ana rengi. ← → ile 6 renk arasında geç. Gri ve beyaz tonlar değişmez."),
         ("tuslar", "SYHOST", "Tuşlar", "İşlev tuşlarını (F1, F2, F7 vb.) kendine göre değiştir. Enter ile aç."),
         ("olaylar", "SYHOST", "Sunucu olayları", "Sunucu kapanırken, açılınca, oyuncu girip çıkınca, çökünce mesaj ve ses. Enter ile aç. Hepsi varsayılan olarak kapalı."),
+        ("arkaplan", "SYHOST", "Arka plan", "Menülerdeki arka plan: yıldızlar, yağmur, su dalgaları, ateş, kar, ateş böcekleri ya da kapalı. ← → ile seç; arkada hemen görürsün."),
+        ("yogunluk", "SYHOST", "Efekt yoğunluğu", "Arka plan efektinin yoğunluğu: 1 (az) - 5 (çok). 3 varsayılandır. ← → ile ayarla."),
         ("ac", "SYHOST", "Klasörü aç", "SyHost klasörünü Explorer'da açar."),
         ("kaldir", "SYHOST", "SyHost'u kaldır", "Kısayolları ve klasör dışındaki izleri kaldırır; istersen klasörü de siler."),
         ("gizli", "SYHOST", "", ""),   // boş görünen gizli satır: kod burada girilir
     };
 
     // Görünen satırlar: yazı tipi satırı yalnızca gizli kod girildiyse
-    (string Key, string Group, string Label, string Help)[] VisibleSettings() => Array.FindAll(SettingRows, r => (r.Key != "font" || Cfg.gizliKod == true) && (!(r.Key is "guncelleme" or "vurgu" or "tuslar" or "olaylar") || ShowSelf));
+    (string Key, string Group, string Label, string Help)[] VisibleSettings() => Array.FindAll(SettingRows, r => (r.Key != "font" || Cfg.gizliKod == true) && (!(r.Key is "guncelleme" or "vurgu" or "tuslar" or "olaylar" or "arkaplan" or "yogunluk") || ShowSelf));
 
     void OpenSettings()
     {
@@ -82,6 +84,8 @@ sealed partial class App
             case "font": return c.text + (Cfg.yaziTipi == "craft" ? "SyHost Craft" : "Cascadia Mono") + R + c.dark + "   ‹ ›" + R;
             case "guncelleme": return SelfUpdateValue();
             case "vurgu": return AccentValue();
+            case "arkaplan": return AmbModeValue();
+            case "yogunluk": return AmbLevelValue();
             case "tuslar": return c.text + (Cfg.tuslar != null && Cfg.tuslar.Count > 0 ? Lang.L("{0} değişti", Cfg.tuslar.Count) : Lang.L("varsayılan")) + R;
             case "olaylar": { int on = Cfg.olaylar == null ? 0 : ServerEvents.All.Count(e => ServerEvents.Enabled(Cfg.olaylar, e.Id)); return on == 0 ? c.dim + Lang.L("hepsi kapalı") + R : c.green + Lang.L("{0} açık", on) + R; }
             case "ac": return c.dim + AppRoot + R;
@@ -205,6 +209,8 @@ sealed partial class App
             case "font": Cfg.yaziTipi = Cfg.yaziTipi == "craft" ? "" : "craft"; SaveConfig(); ApplyFont(); return;
             case "guncelleme": SelfUpdateAdjust(d); return;
             case "vurgu": AccentAdjust(d); return;
+            case "arkaplan": AmbAdjustMode(d); return;
+            case "yogunluk": AmbAdjustLevel(d); return;
             case "masaustu": case "baslat": SettingEnter(key); return;
         }
     }
@@ -240,6 +246,8 @@ sealed partial class App
             case "cokme": case "font": SettingAdjust(key, +1); return;
             case "guncelleme": SelfUpdateEnter(); return;
             case "vurgu": AccentAdjust(+1); return;
+            case "arkaplan": AmbAdjustMode(+1); return;
+            case "yogunluk": AmbAdjustLevel(+1); return;
             case "tuslar": OpenKeys(); return;
             case "olaylar": OpenEvents(); return;
             case "ac": if (!TestMode) { try { Process.Start(new ProcessStartInfo("explorer.exe", "\"" + AppRoot + "\"") { UseShellExecute = true }); } catch { } } return;

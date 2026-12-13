@@ -235,6 +235,7 @@ sealed partial class App
         SetUiMode("buyuk", NoSave: true);
         SplashStart = NoSplash ? T() - SplashLen - 1 : T();
         StartPlayit();
+        SelfStartup();
         SysFree = Native.Memory().Avail;
 
         try
@@ -498,6 +499,8 @@ sealed partial class App
         MeteorNextSpawn = Has(st, "meteorNextSpawn", out v) ? v.GetDouble() : 1e9;
         MeteorLastT = TestT;
         int w = sc.GetProperty("w").GetInt32(), h = sc.GetProperty("h").GetInt32();
+        // ambSteps: arka plan efektini N adım (0,05 sn) ilerlet (kare testinde zaman donuk olduğu için parçacıklar kendiliğinden oluşmaz)
+        if (Has(st, "ambSteps", out v) && AmbMode != "yildiz" && AmbMode != "kapali") { AmbLast = AmbMode; for (int ai = 0; ai < v.GetInt32(); ai++) AmbUpdate(w, h, 0.05, 1.0); }
         StarsSize = w + "," + h;
         Stars = new Dictionary<int, List<(int, double)>>();
         if (Has(st, "stars", out v))
@@ -561,6 +564,12 @@ sealed partial class App
         // Modern'e özel kare denetimi (SYHOST_SHOW_SELF=1): güncelleme durumu
         if (Has(st, "selfState", out v)) SelfState = v.GetString();
         if (Has(st, "selfVer", out v)) SelfVer = v.GetString();
+        // 1.3.9: yama notları, bildirim ve geri sayım
+        if (Has(st, "selfNotes", out v)) { SelfNotes = v.GetString(); SelfNotesVer = SelfVer; }
+        if (Has(st, "toastAge", out v)) { ToastAt = TestT - v.GetDouble(); ToastVer = SelfVer; }
+        if (Has(st, "toastDone", out v)) ToastDone = v.GetBoolean();
+        if (Has(st, "selfApplyIn", out v)) SelfApplyAt = TestNow.AddSeconds(v.GetDouble());
+        if (Has(st, "selfDefer", out v)) SelfDefer = v.GetBoolean();
         if (Has(st, "mcpOn", out v) && v.GetBoolean()) { McpToken = "TESTTOKEN-not-a-real-token-0123456789"; McpTestOn = true; }
         if (Has(st, "mcpTierMask", out v)) McpTierMask = v.GetInt32();
         if (Has(st, "mcpSel", out v)) McpSel = v.GetInt32();
