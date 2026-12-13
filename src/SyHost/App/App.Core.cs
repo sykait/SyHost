@@ -665,6 +665,8 @@ sealed partial class App
             case "profile": rows = RenderProfile(W, H); break;
             case "plugins": rows = RenderPlugins(W, H); break;
             case "mcp": rows = RenderMcp(W, H); break;
+            case "keys": rows = RenderKeys(W, H); break;
+            case "events": rows = RenderEvents(W, H); break;
             default:
             {
                 rows = RenderServer(W, H);
@@ -679,7 +681,7 @@ sealed partial class App
                 // İmleç yanıp sönmez: konsolun kendi imleci hiç gösterilmez, yerine sabit bir çizgi çizilir
                 string caret = c.brass + "▏" + R;
                 if (Mode == "closing") rows.Add("");
-                else if (shown.Length == 0) rows.Add(prompt + caret + c.dark + Lang.L("komut yaz... (F1 yardım)") + R);
+                else if (shown.Length == 0) rows.Add(prompt + caret + c.dark + KF(Lang.L("komut yaz... (F1 yardım)")) + R);
                 else
                 {
                     string ghost = Cmds.Ghost(InputText, sug, SugSel);
@@ -693,6 +695,7 @@ sealed partial class App
         // Gizli kod efekti (parlama, sarsıntı, piksel patlaması, başarım kutusu)
         double ke = T() - KonamiAt;
         if (ke >= 0 && ke < Fx.Length) frame = Fx.Apply(frame, W, ke, KonamiOx, KonamiOy, Lang.L("Başarım kazanıldı!"), Lang.L("Gizli kod · SyHost Craft"));
+        Accent.Apply(frame, Cfg.vurgu);   // varsayılan (kırmızı) vurguda hiçbir şey değişmez
         return frame;
     }
 
@@ -714,7 +717,7 @@ sealed partial class App
 
     bool Animating()
     {
-        if (Ps.In(Screen, "splash", "wizard", "home", "outro", "firstrun", "settings", "uninstall", "profile", "plugins", "mcp")) return true;
+        if (Ps.In(Screen, "splash", "wizard", "home", "outro", "firstrun", "settings", "uninstall", "profile", "plugins", "mcp", "keys", "events")) return true;
         if (Screen == "server" && UiMode == "buyuk") return true;
         if (Screen == "server" && (Ps.In(Status, "BASLIYOR", "DURUYOR") || Ps.In(Mode, "closing", "kapat") || BackupStage != null)) return true;
         return false;

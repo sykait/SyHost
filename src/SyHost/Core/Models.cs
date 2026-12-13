@@ -41,6 +41,12 @@ public sealed class Settings
     public string yaziTipi { get; set; }
     /// <summary>Otomatik güncelleme: null/"otomatik" (varsayılan), "sor" ya da "kapali". Yalnızca Modern kullanır.</summary>
     public string guncelleme { get; set; }
+    /// <summary>Vurgu rengi: null/"kirmizi" (varsayılan), turuncu, yesil, turkuaz, mavi, mor. Yalnızca Modern.</summary>
+    public string vurgu { get; set; }
+    /// <summary>Tuş atamaları (eylem -> "F7", "Ctrl+K"). Boşsa varsayılanlar. Yalnızca Modern.</summary>
+    public Dictionary<string, string> tuslar { get; set; }
+    /// <summary>Sunucu olayları (olay kimliği -> ayar). Yalnızca Modern.</summary>
+    public Dictionary<string, EventCfg> olaylar { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement> Extra { get; set; }
 }
 

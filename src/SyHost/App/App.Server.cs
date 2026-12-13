@@ -318,7 +318,7 @@ sealed partial class App
         string jargs = "-Xms" + xms + "G -Xmx" + Ps.S(p.ramMax) + "G " + JvmBase + " " + gc + (giveBack ? " " + RamAdvisor.IdleFlags(Cur.java) : "") + " -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Dsyhost=1 " + Cur.baslat;
         // RAM yetersizse (mod ve oyuncu sayısına göre) açılırken uyar; Uyarılar süzgecinde görünür
         int ramRec = RamAdvisor.Recommend(ModCount, ShownMax);
-        if (RamAdvisor.Level(p.ramMax, ramRec) == "low") AddLog("warn", Lang.L("RAM yetersiz olabilir: {0} mod ve {1} oyuncu için en az {2} GB önerilir, paket {3} GB. F3 ile paketi yükselt.", ModCount, ShownMax, ramRec, p.ramMax));
+        if (RamAdvisor.Level(p.ramMax, ramRec) == "low") AddLog("warn", KF(Lang.L("RAM yetersiz olabilir: {0} mod ve {1} oyuncu için en az {2} GB önerilir, paket {3} GB. F3 ile paketi yükselt.", ModCount, ShownMax, ramRec, p.ramMax)));
         S = new ServerProcess();
         try { S.Start(java, jargs, dir); } catch (Exception ex) { AddLog("error", Lang.L("Sunucu başlatılamadı: {0}", ex.Message)); return; }
         CloseGuard.Current = S;
@@ -352,6 +352,14 @@ sealed partial class App
             else AddLog("panel", Lang.L("Sunucu zaten kapalı."));
             return;
         }
+        // Kapanış olayı açıksa (Ayarlar > Sunucu olayları): oyunculara mesaj ve ses, sonra bekleyip kapat. "close" yolu BeginShutdown'da.
+        if (!StopAnnounced && !Ps.Eq(then, "close") && Ps.Eq(Status, "ACIK") && Players.Count > 0 && EvClosing() is int wait)
+        {
+            StopAnnounced = true; StopThen = then; StopThenSet = true; ShutdownStopAt = Now().AddSeconds(wait);
+            return;
+        }
+        StopAnnounced = false;
+        if (StopThenSet) { StopThenSet = false; ShutdownStopAt = null; }   // bekleyiş sürerken elle durdurulduysa ikinci kapatma olmasın
         AfterStop = then; StopRequested = true; Status = "DURUYOR"; StopSentAt = Now(); StopPhase = 1;
         S.Send("stop");
         AddLog("panel", Lang.L("Sunucu durduruluyor, dünya kaydediliyor..."));
@@ -488,11 +496,12 @@ sealed partial class App
             if (HasFriendAddr) AddLog("ok", Lang.L("Sunucu hazır! ({0} sn)  Arkadaşların şu adresle girebilir: {1}", ExpectedStart, FriendAddr));
             else AddLog("ok", Lang.L("Sunucu hazır! ({0} sn)  Bu bilgisayardan 'localhost' ile girebilirsin.", ExpectedStart));
             Tray.Balloon(Lang.L("{0} açık", Cur?.ad), Lang.L("Arkadaşların artık girebilir."));
+            EvLocal("acilis");
             return;
         }
         Match mm;
-        if ((mm = SrvRxJoined.Match(msg)).Success) { Players.Add(mm.Groups[1].Value); kind = "join"; msg = Lang.L("{0} oyuna katıldı", mm.Groups[1].Value); }
-        else if ((mm = SrvRxLeft.Match(msg)).Success) { Players.Remove(mm.Groups[1].Value); kind = "leave"; msg = Lang.L("{0} oyundan ayrıldı", mm.Groups[1].Value); }
+        if ((mm = SrvRxJoined.Match(msg)).Success) { Players.Add(mm.Groups[1].Value); kind = "join"; msg = Lang.L("{0} oyuna katıldı", mm.Groups[1].Value); EvPlayer("giris", mm.Groups[1].Value); }
+        else if ((mm = SrvRxLeft.Match(msg)).Success) { Players.Remove(mm.Groups[1].Value); kind = "leave"; msg = Lang.L("{0} oyundan ayrıldı", mm.Groups[1].Value); EvPlayer("cikis", mm.Groups[1].Value); }
         else if (SrvRxChat.IsMatch(msg)) kind = "chat";
         else if ((mm = SrvRxList.Match(msg)).Success)
         {
@@ -533,7 +542,7 @@ sealed partial class App
     private partial void GoHome()
     {
         Screen = "home"; Mode = "log"; HomeMode = "list";
-        S = null; Status = "KAPALI"; FinishAt = null; ShutdownStopAt = null; AutoRestartAt = null; StopSentAt = null;
+        S = null; Status = "KAPALI"; FinishAt = null; ShutdownStopAt = null; AutoRestartAt = null; StopSentAt = null; StopAnnounced = false; StopThenSet = false;
         CrashTimes.Clear();
         ModCountCache.Clear(); WorldSizeCache.Clear();
         if (Ps.Eq(UiMode, "kucuk")) { SetUiMode("buyuk", NoSave: true); Win.mod = "kucuk"; } else ResetFrame();
@@ -549,8 +558,13 @@ sealed partial class App
         {
             if (Ps.Eq(Status, "ACIK") && Players.Count > 0)
             {
-                S.Send("say " + Lang.L("Sunucu kapaniyor, dunya kaydediliyor. Gorusuruz!"));
-                ShutdownStopAt = Now().AddSeconds(3);
+                int? evWait = EvClosing();
+                if (evWait != null) ShutdownStopAt = Now().AddSeconds(evWait.Value);
+                else
+                {
+                    S.Send("say " + Lang.L("Sunucu kapaniyor, dunya kaydediliyor. Gorusuruz!"));
+                    ShutdownStopAt = Now().AddSeconds(3);
+                }
             }
             else ShutdownStopAt = Now();
         }

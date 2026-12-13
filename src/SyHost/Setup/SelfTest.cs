@@ -12,6 +12,9 @@
 //    SyHost.exe --selftest gc <java.exe> <pid> <Xmx bayt>   Java belleği: jcmd var mı, kullanılan %, GC.run sonrası % (JavaGc)
 //    SyHost.exe --selftest plugin <repo|install|list|remove|official> <Data> [sahip/depo|kimlik]   eklentiler (SYHOST_GITHUB_API'deki sahte GitHub'a bakar)
 //    SyHost.exe --selftest update <exe kopyası> <şimdiki sürüm> <0|1|p>   güncelleyici: SYHOST_UPDATE_API'deki sahte GitHub'a bakar, indirir, doğrular; 1 ise yer değiştirir, p yalnızca bekleyeni denetler
+//    SyHost.exe --selftest custom   tuş atamaları, sunucu olayları ve vurgu rengi mantığı (hiçbir dosyaya dokunmaz)
+//    SyHost.exe --selftest bench <senaryo.json> <klasör> [N]      kare kurma süresi (ms/kare, KB/kare)
+//    SyHost.exe --selftest benchlog <senaryo.json> <klasör> [N]   sunucu çıktısı satırı işleme hızı (µs/satır)
 //  Kullanıcının gerçek kısayollarına ve verilerine dokunmaz: hepsi verilen klasörlerde çalışır.
 // =====================================================================
 namespace SyHost;
@@ -46,10 +49,98 @@ static class SelfTest
                 case "plugin": return TestPlugin(args);
                 case "gc": return TestGc(args[2], int.Parse(args[3]), long.Parse(args[4]));
                 case "update": return TestUpdate(args[2], args[3], args.Length > 4 ? args[4] : "0");
+                case "custom": return TestCustom();
+                case "benchlog": return App.RunLogBench(args[2], args[3], args.Length > 4 ? int.Parse(args[4]) : 50000);
+                case "bench": return App.RunFrameBench(args[2], args[3], args.Length > 4 ? int.Parse(args[4]) : 200);
                 default: Console.WriteLine("bilinmeyen test: " + what); return 2;
             }
         }
         catch (Exception e) { Console.WriteLine("HATA: " + e); return 1; }
+    }
+
+    static ConsoleKeyInfo CK(ConsoleKey k, bool ctrl = false, bool alt = false, bool shift = false) => new ConsoleKeyInfo('\0', k, shift, alt, ctrl);
+
+    static int TestCustom()
+    {
+        int bad = 0;
+        void Chk(string name, bool ok) { Console.WriteLine((ok ? "ok|" : "HATA|") + name); if (!ok) bad++; }
+        // ---- Tuş atamaları ----
+        var m = new Dictionary<string, string>();
+        Chk("varsayilan: atama yokken tuş aynen geçer", Keymap.Translate(m, CK(ConsoleKey.F7), "server")?.Key == ConsoleKey.F7);
+        Chk("format F7", Keymap.Format(CK(ConsoleKey.F7)) == "F7");
+        Chk("format Ctrl+K", Keymap.Format(CK(ConsoleKey.K, ctrl: true)) == "Ctrl+K");
+        Chk("format Alt+P", Keymap.Format(CK(ConsoleKey.P, alt: true)) == "Alt+P");
+        Chk("format düz harf atanamaz", Keymap.Format(CK(ConsoleKey.K)) == null);
+        Chk("format Shift atanamaz", Keymap.Format(CK(ConsoleKey.F7, shift: true)) == null);
+        Chk("format Ctrl+F1 atanamaz", Keymap.Format(CK(ConsoleKey.F1, ctrl: true)) == null);
+        Chk("F11 reddedilir", Keymap.Reject("F11") != null);
+        Chk("Ctrl+C reddedilir", Keymap.Reject("Ctrl+C") != null);
+        Chk("Ctrl+K kabul", Keymap.Reject("Ctrl+K") == null);
+        Chk("atama: profil -> Ctrl+K", Keymap.Assign(m, "profile", "Ctrl+K", out _) == null && m["profile"] == "Ctrl+K");
+        Chk("Ctrl+K basılınca F7 gibi çalışır", Keymap.Translate(m, CK(ConsoleKey.K, ctrl: true), "server")?.Key == ConsoleKey.F7);
+        Chk("yerinden alınan F7 hiçbir şey yapmaz", Keymap.Translate(m, CK(ConsoleKey.F7), "server") == null);
+        Chk("başka tuşlar etkilenmez", Keymap.Translate(m, CK(ConsoleKey.F5), "server")?.Key == ConsoleKey.F5);
+        Chk("kapsam: F7 ana menüde etkilenmez", Keymap.Translate(m, CK(ConsoleKey.F7), "home")?.Key == ConsoleKey.F7);
+        Chk("çakışma: F5 -> Ctrl+K reddedilir", Keymap.Assign(m, "detail", "Ctrl+K", out string other) != null && other != null);
+        Chk("çakışma: başka eylemin varsayılan tuşuna atama reddedilir", Keymap.Assign(m, "detail", "F2", out _) != null);
+        Chk("yerinden alınan varsayılan tuş (F7) boştur: başka eyleme verilebilir", Keymap.Assign(m, "detail", "F7", out _) == null && Keymap.Translate(m, CK(ConsoleKey.F7), "server")?.Key == ConsoleKey.F5);
+        Keymap.Reset(m, "detail");
+        Chk("varsayılana dön: atama silinir", !m.ContainsKey("detail"));
+        Chk("Label: atanan tuş yazılışı", Keymap.Label(m, "F7") == "Ctrl+K" && Keymap.Label(m, "F5") == "F5");
+        Chk("varsayılan tuşa atamak kaydı siler", Keymap.Assign(m, "profile", "F7", out _) == null && !m.ContainsKey("profile"));
+        var dirty = new Dictionary<string, string> { ["help"] = "Ctrl+K", ["pack"] = "Ctrl+K", ["mini"] = "Ctrl+C", ["pin"] = "F11", ["xyz"] = "F1", ["hide"] = "F2" };
+        var cl = Keymap.Clean(dirty);
+        Chk("Clean: ilk çakışan kalır, geçersizler atılır", cl.Count == 1 && cl["help"] == "Ctrl+K");
+        // F-tuşu yazısı dönüşümü
+        var m2 = new Dictionary<string, string> { ["detail"] = "Alt+D" };
+        Chk("Label F5 -> Alt+D", Keymap.Label(m2, "F5") == "Alt+D");
+        // ---- Sunucu olayları ----
+        Chk("oyuncu adı geçerli", ServerEvents.ValidPlayer("Steve_01") && ServerEvents.ValidPlayer(".Bedrock"));
+        Chk("oyuncu adı enjeksiyon: boşluk/satır/; reddedilir", !ServerEvents.ValidPlayer("a b") && !ServerEvents.ValidPlayer("a\nstop") && !ServerEvents.ValidPlayer("@a") && !ServerEvents.ValidPlayer("") && !ServerEvents.ValidPlayer(null));
+        Chk("ses kimliği geçerli", ServerEvents.ValidMcSound("minecraft:block.note_block.bell") && ServerEvents.ValidMcSound(""));
+        Chk("ses kimliği enjeksiyon reddedilir", !ServerEvents.ValidMcSound("minecraft:x master @a ~ ~ ~ 1 1\nstop") && !ServerEvents.ValidMcSound("x y") && !ServerEvents.ValidMcSound("nocolon"));
+        Chk("NormalizeMcSound: kısa ad", ServerEvents.NormalizeMcSound("Entity.Cat.Ambient") == "minecraft:entity.cat.ambient");
+        Chk("NormalizeMcSound: kötü", ServerEvents.NormalizeMcSound("a b") == null);
+        Chk("Fill: yer tutucular", ServerEvents.Fill("Hi {oyuncu} @ {sunucu} {sn}s {oyuncular}", "Alex", "Create", 5, 3) == "Hi Alex @ Create 5s 3");
+        Chk("Fill: satır sonu atılır", ServerEvents.Fill("a\nb\r\tc", "", "", 0, 0) == "abc");
+        Chk("Fill: 200 karakter sınırı", ServerEvents.Fill(new string('x', 500), "", "", 0, 0).Length == 200);
+        Chk("JsonText: tırnak ve ters bölü", ServerEvents.JsonText("a\"b\\c") == "{\"text\":\"a\\\"b\\\\c\"}");
+        Chk("JsonText: Türkçe/Japonca Unicode kaçışı", ServerEvents.JsonText("ş日") == "{\"text\":\"\\u015f\\u65e5\"}");
+        var cmds = ServerEvents.Commands("Hoş geldin Alex!", "minecraft:entity.player.levelup", "Alex");
+        Chk("Commands: tellraw + playsound", cmds.Count == 2 && cmds[0].StartsWith("tellraw Alex {\"text\"") && cmds[1] == "execute as Alex at @s run playsound minecraft:entity.player.levelup master @s ~ ~ ~ 1 1");
+        Chk("Commands: kötü oyuncu adı komut üretmez", ServerEvents.Commands("x", "minecraft:a:b", "Alex; stop").Count == 0);
+        Chk("Commands: ses yoksa yalnız mesaj", ServerEvents.Commands("x", "", "@a").Count == 1);
+        Chk("Commands: kötü ses atlanır", ServerEvents.Commands("x", "bad sound", "@a").Count == 1);
+        var cfg = new Dictionary<string, EventCfg>();
+        Chk("olaylar varsayılan KAPALI", ServerEvents.All.All(e => !ServerEvents.Enabled(cfg, e.Id)) && !ServerEvents.Enabled(null, "kapanis"));
+        ServerEvents.Get(cfg, "kapanis").acik = true; ServerEvents.Get(cfg, "kapanis").sn = 999;
+        Chk("olay açılır, bekleme 0-60'a kırpılır", ServerEvents.Enabled(cfg, "kapanis") && ServerEvents.Seconds(cfg, ServerEvents.Find("kapanis")) == 60);
+        Chk("Sound: varsayılan ses", ServerEvents.Sound(cfg, ServerEvents.Find("giris")) == "minecraft:entity.player.levelup");
+        // ---- Vurgu rengi ----
+        var (rr, gg, bb) = Accent.Shift(239, 55, 66, 0);
+        Chk("vurgu: delta 0 rengi korur", rr == 239 && gg == 55 && bb == 66);
+        Chk("vurgu: gri değişmez", Accent.Shift(110, 110, 116, 120) == (110, 110, 116) && Accent.Shift(240, 240, 240, 120) == (240, 240, 240) && Accent.Shift(58, 58, 64, 120) == (58, 58, 64));
+        Chk("vurgu: yeşil durum rengi değişmez", Accent.Shift(120, 220, 140, 120) == (120, 220, 140));
+        var blue = Accent.Sample("mavi");
+        Chk("vurgu: kırmızı -> mavi (mavi baskın)", blue.B > blue.R && blue.B > blue.G);
+        var green = Accent.Sample("yesil");
+        Chk("vurgu: kırmızı -> yeşil (yeşil baskın)", green.G > green.R && green.G > green.B);
+        Chk("vurgu: tüm renkler farklı", Accent.All.Select(a => Accent.Sample(a.Id)).Distinct().Count() == 6);
+        var fr = new[] { "\u001b[38;2;239;55;66mHi\u001b[0m \u001b[48;2;200;30;45m x \u001b[0m", "düz satır", "\u001b[38;2;110;110;116mgri\u001b[0m" };
+        var copy = (string[])fr.Clone();
+        Accent.Apply(copy, "kirmizi");
+        Chk("vurgu: kırmızıda kare aynen kalır", copy[0] == fr[0] && copy[1] == fr[1] && copy[2] == fr[2]);
+        Accent.Apply(copy, "mavi");
+        Chk("vurgu: mavide kırmızı kodlar değişir, gri ve düz satır kalır", copy[0] != fr[0] && copy[0].Contains("\u001b[48;2;") && copy[1] == fr[1] && copy[2] == fr[2] && copy[0].Contains("Hi") && copy[0].EndsWith("\u001b[0m"));
+        Chk("vurgu: bilinmeyen kimlik kırmızıya düşer", Accent.Normalize("pembe") == "kirmizi" && Accent.Normalize(null) == "kirmizi");
+        // ayarlar.json gidiş-dönüş
+        var s = new Settings { tuslar = new() { ["profile"] = "Ctrl+K" }, vurgu = "mavi", olaylar = new() { ["giris"] = new EventCfg { acik = true, mesaj = "Merhaba {oyuncu}", ses = "minecraft:entity.cat.ambient", sn = 3 } } };
+        var back = Json.ParseSettings(Json.WriteSettings(s));
+        Chk("ayarlar.json: tuslar/vurgu/olaylar gidiş-dönüş", back.tuslar["profile"] == "Ctrl+K" && back.vurgu == "mavi" && back.olaylar["giris"].acik == true && back.olaylar["giris"].mesaj == "Merhaba {oyuncu}" && back.olaylar["giris"].sn == 3);
+        var old = Json.ParseSettings("{\"dil\":\"tr\",\"kurulumTamam\":true}");
+        Chk("eski ayarlar.json: yeni alanlar boş", old.tuslar == null && old.vurgu == null && old.olaylar == null);
+        Console.WriteLine(bad == 0 ? "sonuc|tamam" : "sonuc|hata|" + bad);
+        return bad == 0 ? 0 : 1;
     }
 
     static int TestPlugin(string[] a)

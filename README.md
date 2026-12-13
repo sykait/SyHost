@@ -40,6 +40,7 @@ friends join over the internet and keep backups, all on one animated terminal sc
 - **Safe stop:** F10 → Enter warns the players, saves the world and stops the server. Even if the window gets closed
   while the server runs, the server finishes saving before it stops. Nothing keeps running after that.
 - **Mini mode** in the corner of the screen (F4 or Ctrl+Alt+K), **hide and show** from anywhere (Ctrl+Alt+G), a tray icon.
+- **Make it yours** (SyHost Modern, 1.3.5+): change the shortcut keys, pick an accent color (6), and set messages and sounds for server events.
 - **Updates itself** (SyHost Modern, 1.3.0+): Automatic, Ask or Off in Settings; every download is checked by SHA-256.
 - **Plugins** (E): an Official and a Community list with filters. The first official plugin is [FRS](https://github.com/veyselpavyoncuoglu/FRS), a RAM cleaner.
 - **MCP server** (M): lets an AI tool such as Claude Code see and manage SyHost like you do. Off by default, this computer only.
@@ -73,8 +74,8 @@ Get it from the **[Releases page](https://github.com/sykait/SyHost/releases/late
 
 | Edition | File | Who it's for |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.3.0.exe`** | **Everyone (recommended).** The new edition, written in C#. |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.0.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
+| **SyHost Modern (C#)** | **`SyHost-1.3.5.exe`** | **Everyone (recommended).** The new edition, written in C#. |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.5.exe` | The same app as the older PowerShell edition (it runs on the Windows PowerShell that comes with Windows), for people who like to read the scripts. |
 
 SyHost Modern and SyHost Legacy look and work the same; only the version line on screen says `C#` or `Terminal`. They keep the same
 files in the same folder, so you can switch later. Each one is a single file and there is nothing else to download.
@@ -247,6 +248,7 @@ including the stack trace; **← →** moves between them.
 | **F8** | Server: console filter combinations (mini mode: details of the latest warning or error) |
 | **Ctrl+1** · **Ctrl+2** · **Ctrl+3** | Server: show / hide General, Warnings, Errors |
 | **Ctrl+E** | Server: details of the latest warning or error |
+| *any of the above* | Every function key can be changed in Settings → Keys |
 | **F6** | Server: pin or unpin the mini window on top of other windows (pinned by default) |
 | **F10** | Main menu: quit. Server: close (see below) |
 | **Ctrl+Alt+K** | Mini / full size from anywhere, even in the game (while a server is open) |
@@ -277,7 +279,9 @@ crashes within 10 minutes it stops trying, so you can look at the details with F
 
 ### Commands
 
-Type in the server screen and press Enter. Like in Minecraft, suggestions appear above the line while you type:
+Type in the server screen and press Enter. **Without a `/`** the line is a SyHost command (`stop`, `backup`, `day`…); **with a `/`** it is a Minecraft command
+and goes to the server as it is (`/give @s diamond`, `/say hello`). The suggestions above the line follow the same rule: type `/` and you see Minecraft's commands, type a letter and you see SyHost's.
+Like in Minecraft, suggestions appear above the line while you type:
 **Tab** completes (press it again for the next suggestion), **↑ ↓** pick a suggestion. `commands` lists every command
 with its description, and `help <command>` explains one.
 
@@ -314,7 +318,7 @@ the only player online, or to everyone:
 | `keepinv on` · `keepinv off` | Keep items when you die (keepInventory) |
 | `tps` | Server speed (NeoForge and Forge) |
 
-Anything else goes straight to Minecraft: `op name`, `kick name`, `say hello`, `time set day`…
+A Minecraft command needs the `/`: `/kick name`, `/say hello`, `/time set day`… Without it SyHost says the command is unknown and sends nothing to the server.
 The Turkish command names (`baslat`, `durdur`, `yedek`…) work in every language.
 
 **Performance packs** (F3) set how much RAM, how many CPU cores and which priority the server gets: **Low** while you
@@ -416,8 +420,26 @@ Press **F9** in the main menu. Every change is saved at once.
 | Automatic backup · Backups to keep | How often (0 = off) and how many |
 | Restart after a crash | On or off |
 | Updates | Automatic (default), Ask or Off. Automatic downloads a new SyHost in the background and installs it the next time you open SyHost |
+| Accent color | The main color of the screens: Red (default), Orange, Green, Teal, Blue or Purple. Greys and whites stay as they are |
+| Keys | Change the function keys (F1, F2, F7…): press Enter on a line, then the new key (F1-F12, Ctrl+letter or Alt+letter). Del puts the default back |
+| Server events | Message and sound when the server closes, opens, a player joins or leaves, or it crashes. All off by default |
 | Open the folder | Opens the SyHost folder in Explorer |
 | Uninstall SyHost | See [Uninstalling](#uninstalling) |
+
+### Server events
+
+Settings → **Server events**. Every event is **off** until you turn it on. Press **T** to try one.
+
+| Event | What happens |
+| --- | --- |
+| When the server closes | The players get your message and a Minecraft sound, then the server stops after the wait you set (default 5 s). Works for F10 and for the `stop` and `restart` commands. Placeholders: `{sn}` seconds, `{sunucu}` server, `{oyuncular}` player count |
+| When the server opens | This PC plays a Windows sound and shows a notice |
+| When a player joins | The player gets a welcome message and sound (`{oyuncu}` is the name) |
+| When a player leaves | The players who stay get a message |
+| When the server crashes | This PC plays a Windows sound and shows a notice |
+
+The Minecraft sound can be any sound id (`minecraft:block.note_block.bell`, `minecraft:entity.player.levelup`…); it plays at each player's own position.
+Player names and sound ids are checked before they are sent to the server, so a strange name cannot add a command.
 
 ## Updating
 
@@ -526,7 +548,7 @@ Nobody has to take our word for it. Every point below can be checked:
   ([`release.yml`](.github/workflows/release.yml)) from the tagged commit, not on a private computer. The release only
   goes out if the tests pass.
 - **Compare the checksum.** The release notes end with the SHA-256 of each exe. In PowerShell:
-  `Get-FileHash .\SyHost-1.3.0.exe` must print the same value.
+  `Get-FileHash .\SyHost-1.3.5.exe` must print the same value.
 - **Scan it yourself.** Upload the exe to [VirusTotal](https://www.virustotal.com/) or paste its SHA-256 into
   [VirusTotal's search](https://www.virustotal.com/gui/home/search) to see what dozens of engines say. A few engines flag any
   unsigned, unknown program; if one does, see below.
@@ -547,7 +569,7 @@ SyHost is not code-signed yet, so SmartScreen may warn the first time and a secu
 a file it has never seen. If yours flags SyHost:
 
 1. Check that the file is the real one: its SHA-256 must match the value at the end of the release notes
-   (in PowerShell: `Get-FileHash .\SyHost-1.3.0.exe`).
+   (in PowerShell: `Get-FileHash .\SyHost-1.3.5.exe`).
 2. Report it to the vendor as a false positive. For Microsoft Defender:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission) ("incorrectly detected").
 3. Open an issue on GitHub so others know.
@@ -584,7 +606,7 @@ Modrinth `.mrpack` packs for NeoForge, Forge and Fabric. Java 8, 17, 21 or 25 is
 and your PC doesn't have it.
 
 **Which edition should I take?**
-SyHost Modern, `SyHost-1.3.0.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
+SyHost Modern, `SyHost-1.3.5.exe`. SyHost Legacy (Terminal) is the same app for people who like to read the PowerShell scripts.
 
 **Mac or Linux?**
 Windows 10 and 11 only.

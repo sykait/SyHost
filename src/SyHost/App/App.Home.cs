@@ -158,7 +158,7 @@ sealed partial class App
         UpdateSky(W, H, 0.07, 1, false, 0.75);
         for (int r1 = 0; r1 < rows.Count; r1++) { if (rows[r1] == "") rows[r1] = SkySeg(r1, 0, W); }
         rows.Add(c.dark + Ps.Rep("─", W) + R);
-        rows.Add(" " + Key("↑↓", Lang.L("seç")) + Key("Enter", Lang.L("aç")) + Key("+", Lang.L("yeni sunucu")) + Key("Del", Lang.L("listeden kaldır")) + Key("L", Lang.L("dil") + ": " + Lang.NameOf(Lang.Code)) + Key("F9", Lang.L("ayarlar")) + (ShowSelf ? Key("E", Lang.L("eklentiler")) + Key("M", "MCP") : "") + Key("F2", Lang.L("gizle")) + c.dark + "│  " + R + Pill("200;30;45", "255;255;255", Lang.L("F10 ÇIK")));
+        rows.Add(" " + Key("↑↓", Lang.L("seç")) + Key("Enter", Lang.L("aç")) + Key("+", Lang.L("yeni sunucu")) + Key("Del", Lang.L("listeden kaldır")) + Key("L", Lang.L("dil") + ": " + Lang.NameOf(Lang.Code)) + Key(KF("F9"), Lang.L("ayarlar")) + (ShowSelf ? Key("E", Lang.L("eklentiler")) + Key("M", "MCP") : "") + Key(KF("F2"), Lang.L("gizle")) + c.dark + "│  " + R + Pill("200;30;45", "255;255;255", KF(Lang.L("F10 ÇIK"))));
         return rows;
     }
 

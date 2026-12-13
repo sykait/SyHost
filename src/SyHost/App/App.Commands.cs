@@ -98,7 +98,7 @@ sealed partial class App
         else if (Ps.In(cmd, "detay", "sade", "detail", "simple"))
         {
             Detail = Ps.In(cmd, "detay", "detail"); Scroll = 0;
-            AddLog("ok", Detail ? Lang.L("Detaylı konsol: tüm teknik kayıtlar görünüyor. (F5 ile sade görünüme dön)") : Lang.L("Sade konsol: sadece önemli olaylar görünüyor. (F5 ile detaylı görünüm)"));
+            AddLog("ok", Detail ? KF(Lang.L("Detaylı konsol: tüm teknik kayıtlar görünüyor. (F5 ile sade görünüme dön)")) : KF(Lang.L("Sade konsol: sadece önemli olaylar görünüyor. (F5 ile detaylı görünüm)")));
         }
         else if (Ps.In(cmd, "temizle", "cls", "clear")) { Log.Clear(); Scroll = 0; }
         else if (Ps.In(cmd, "klasor", "folder")) { CmdOpenFolder(Cur?.klasor); }
@@ -208,6 +208,13 @@ sealed partial class App
     // ---------- Tuşlar ----------
     private partial void HandleKey(ConsoleKeyInfo k)
     {
+        // Atanmış tuşlar (Ayarlar > Tuşlar): sunucu ve ana menüde basılan tuş eyleminin varsayılan tuşuna çevrilir
+        if (Cfg.tuslar != null && Cfg.tuslar.Count > 0 && (Screen == "server" || Screen == "home"))
+        {
+            ConsoleKeyInfo? t = Keymap.Translate(Cfg.tuslar, k, Screen);
+            if (t == null) { Dirty = true; return; }
+            k = t.Value;
+        }
         HandleKeyCore(k);
     }
 
@@ -228,6 +235,8 @@ sealed partial class App
             case "profile": HandleProfileKey(k, ctrl); return;
             case "plugins": HandlePluginKey(k, ctrl); return;
             case "mcp": HandleMcpKey(k, ctrl); return;
+            case "keys": HandleKeysKey(k, ctrl); return;
+            case "events": HandleEventsKey(k, ctrl); return;
         }
         // --- sunucu ekranı ---
         if (Mode == "closing") return;

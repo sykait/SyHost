@@ -72,7 +72,7 @@ sealed partial class App
                 c.dark + Ps.Rep("─", 38) + R,
                 c.soft + Lang.L("Adres  ") + R + (HasFriendAddr ? Bo + c.cyan + FriendAddr : c.dim + Lang.L("dış adres yok")) + R,
                 c.soft + Lang.L("Yerel  ") + R + c.dim + Lang.L("localhost  (bu bilgisayardan giriş)") + R,
-                c.dim + Lang.L("F1 nasıl kullanılır  ·  F3 paket  ·  F2 gizle") + R,
+                c.dim + KF(Lang.L("F1 nasıl kullanılır  ·  F3 paket  ·  F2 gizle")) + R,
             };
             rows.Add("");
             for (int i = 0; i < 6; i++) rows.Add("    " + logo[i] + (W >= LogoW + 52 ? "        " + info[i] : ""));
@@ -361,7 +361,7 @@ sealed partial class App
         while (ev.Count < evH) ev.Add("");
         foreach (string l in ev) rows.Add(l);
         CountProblems(out int pw, out int pe);
-        rows.Add(Key("F4", Lang.L("büyüt")) + Key("F2", Lang.L("gizle")) + Key("F6", Lang.L("üstte")) + (pw + pe > 0 ? Key("F8", Lang.L("hata")) : "") + c.red + Bo + "F10" + R + c.dim + Lang.L(" kapat") + R);
+        rows.Add(Key(KF("F4"), Lang.L("büyüt")) + Key(KF("F2"), Lang.L("gizle")) + Key(KF("F6"), Lang.L("üstte")) + (pw + pe > 0 ? Key(KF("F8"), Lang.L("hata")) : "") + c.red + Bo + KF("F10") + R + c.dim + Lang.L(" kapat") + R);
         return rows;
     }
 
@@ -390,7 +390,7 @@ sealed partial class App
         all.Add(Rule(label, W, extra));
         int bodyH = H - all.Count - 3;
         List<string> body;
-        if (Ps.Eq(Mode, "help")) body = RenderHelp(W, bodyH);
+        if (Ps.Eq(Mode, "help")) body = RenderHelp(W, bodyH).ConvertAll(KF);
         else if (Ps.Eq(Mode, "paket")) body = RenderPacks(W, bodyH);
         else if (Ps.Eq(Mode, "komutlar")) body = RenderCommands(W, bodyH);
         else if (Ps.Eq(Mode, "hata")) body = RenderProblem(W, bodyH);
@@ -399,7 +399,7 @@ sealed partial class App
         else body = RenderLog(W, bodyH);
         foreach (string br2 in body) all.Add(br2);
         all.Add(c.dark + Ps.Rep("─", W) + R);
-        all.Add(" " + Key("F1", Lang.L("nasıl kullanılır")) + Key("F2", Lang.L("gizle")) + Key("F3", Lang.L("paket")) + Key("F4", Lang.L("küçük")) + Key("F5", Lang.L("detaylı konsol")) + Key("F7", Lang.L("profil")) + Key("F8", Lang.L("süzgeç")) + c.dark + "│  " + R + Pill("200;30;45", "255;255;255", Lang.L("F10 KAPAT")));
+        all.Add(" " + Key(KF("F1"), Lang.L("nasıl kullanılır")) + Key(KF("F2"), Lang.L("gizle")) + Key(KF("F3"), Lang.L("paket")) + Key(KF("F4"), Lang.L("küçük")) + Key(KF("F5"), Lang.L("detaylı konsol")) + Key(KF("F7"), Lang.L("profil")) + Key(KF("F8"), Lang.L("süzgeç")) + c.dark + "│  " + R + Pill("200;30;45", "255;255;255", KF(Lang.L("F10 KAPAT"))));
         return all;
     }
 

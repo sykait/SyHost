@@ -93,6 +93,9 @@ sealed partial class App
         // Tek karakter yazılan harftir; diğerleri ConsoleKey adıdır (önüne Ctrl+, Shift+, Alt+ gelebilir).
         // Tuşların yan etkileri senaryonun klasöründe kalır (çalıştırıcı SYHOST_* değişkenlerini oraya yönlendirir);
         // pencere açan, indiren ya da kuran tuşlar kullanılmamalı.
+        // serverLines: sunucunun yazdığı satırlar (oyuncu girişi vb.); sahte sunucuya giden komutlar kare dosyasının yanındaki .sent dosyasına yazılır (olay testleri)
+        if (Has(st, "serverLines", out var srv))
+            foreach (var sl in srv.EnumerateArray()) AddServerLine(sl.GetString());
         if (Has(st, "keys", out var keys))
             foreach (var kk in keys.EnumerateArray()) HandleKey(TestKey(kk.GetString()));
     }

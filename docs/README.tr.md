@@ -47,6 +47,7 @@ arkadaşların internetten bağlansın, yedeklerin kendiliğinden alınsın. Hep
   Orada da komut yazabilirsin (üç öneri çıkar); uyarı ve hatalar kesilmeden görünür, üst şeritte sayaç (`▲2 ◆1`) vardır.
 - **Konsol süzgeçleri:** Genel · Uyarılar · Hatalar (Ctrl+1/2/3, F8). Bilinen sorunlar sade cümle ve "ne yapmalı"
   ipucuyla görünür; **Ctrl+E** son uyarı ya da hatanın tüm ayrıntısını açar.
+- **Sana göre ayarlanır** (SyHost Modern, 1.3.5+): kısayol tuşlarını değiştir, 6 vurgu renginden seç, sunucu olaylarına mesaj ve ses ver.
 - **Kendini günceller** (SyHost Modern, 1.3.0+): Ayarlar'da Otomatik, Sor ya da Kapalı; her indirme SHA-256 ile denetlenir.
 - **Eklentiler** (E): filtreli Resmî ve Topluluk listesi. İlk resmî eklenti, RAM temizleyici [FRS](https://github.com/veyselpavyoncuoglu/FRS).
 - **MCP sunucusu** (M): Claude Code gibi bir yapay zekâ aracının SyHost'u senin gibi görmesini ve yönetmesini sağlar. Varsayılan kapalı, yalnızca bu bilgisayar.
@@ -90,8 +91,8 @@ arkadaşların internetten bağlansın, yedeklerin kendiliğinden alınsın. Hep
 
 | Sürüm | Dosya | Kimin için |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.3.0.exe`** | **Herkes için (önerilen).** C# ile yazılmış yeni sürüm. |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.0.exe` | Aynı uygulamanın eski PowerShell sürümü (Windows'la birlikte gelen PowerShell'de çalışır). Betikleri okuyabilmek isteyenler için. |
+| **SyHost Modern (C#)** | **`SyHost-1.3.5.exe`** | **Herkes için (önerilen).** C# ile yazılmış yeni sürüm. |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.5.exe` | Aynı uygulamanın eski PowerShell sürümü (Windows'la birlikte gelen PowerShell'de çalışır). Betikleri okuyabilmek isteyenler için. |
 
 SyHost Modern ve SyHost Legacy aynı görünür ve aynı çalışır; ekrandaki sürüm satırında yalnızca `C#` ya da `Terminal` yazar. İkisi de
 aynı klasörde aynı dosyaları kullanır, istersen sonra öbürüne geçebilirsin. Her biri tek bir dosyadır, başka hiçbir
@@ -273,7 +274,9 @@ geri getirir. Simgenin menüsünden sunucuyu yeniden başlatabilir ya da SyHost'
 
 ### Komutlar
 
-Sunucu ekranında yaz ve Enter'a bas. Minecraft'taki gibi yazarken satırın üstünde öneriler çıkar: **Tab** tamamlar
+Sunucu ekranında yaz ve Enter'a bas. **`/` olmadan** yazdığın satır SyHost komutudur (`durdur`, `yedek`, `gunduz`…); **başında `/` varsa** Minecraft komutudur ve sunucuya olduğu gibi gider
+(`/give @s diamond`, `/say merhaba`). Satırın üstündeki öneriler de aynı kurala uyar: `/` yazarsan Minecraft'ın komutlarını, harf yazarsan SyHost'unkileri görürsün.
+Minecraft'taki gibi yazarken satırın üstünde öneriler çıkar: **Tab** tamamlar
 (tekrar basınca sıradaki öneri), **↑ ↓** öneri seçer. `komutlar` tüm komutları açıklamalarıyla gösterir, `yardim <komut>`
 bir komutu anlatır.
 
@@ -309,7 +312,7 @@ kişiye, birden fazla kişi varsa herkese uygulanır:
 | `envanter ac` · `envanter kapat` | Ölünce eşyalar kaybolmasın (keepInventory) |
 | `tps` | Sunucunun hızı (NeoForge ve Forge) |
 
-Bunların dışında yazdığın her şey doğrudan Minecraft'a gider: `op isim`, `kick isim`, `say merhaba`, `time set day`…
+Minecraft komutu için başına `/` koymak gerekir: `/kick isim`, `/say merhaba`, `/time set day`… `/` yoksa SyHost komutu bilmediğini söyler ve sunucuya hiçbir şey göndermez.
 İngilizce komutlar da çalışır: `start`, `stop`, `backup`…
 
 **Performans paketleri** (F3) sunucunun ne kadar RAM, kaç çekirdek ve hangi öncelikle çalışacağını belirler: kendin ağır
@@ -413,10 +416,28 @@ Ana menüde **F9**'a bas. Her değişiklik hemen kaydedilir.
 | Otomatik yedek · Saklanacak yedek | Kaç saatte bir (0 = kapalı) ve kaç tane |
 | Çökerse yeniden başlat | Açık ya da kapalı |
 | Güncelleme | Otomatik (varsayılan), Sor ya da Kapalı. Otomatik, yeni SyHost'u arka planda indirir ve SyHost'u bir sonraki açışında kurar |
+| Vurgu rengi | Ekranların ana rengi: Kırmızı (varsayılan), Turuncu, Yeşil, Turkuaz, Mavi ya da Mor. Gri ve beyaz tonlar değişmez |
+| Tuşlar | İşlev tuşlarını (F1, F2, F7…) değiştir: satırda Enter'a bas, sonra yeni tuşa bas (F1-F12, Ctrl+harf ya da Alt+harf). Del varsayılanı geri getirir |
+| Sunucu olayları | Sunucu kapanırken, açılınca, oyuncu girip çıkınca ya da çökünce mesaj ve ses. Hepsi varsayılan olarak kapalı |
 | Klasörü aç | SyHost klasörünü Explorer'da açar |
 | SyHost'u kaldır | Bkz. [Kaldırma](#kaldirma) |
 
 <a id="guncelleme"></a>
+### Sunucu olayları
+
+Ayarlar → **Sunucu olayları**. Her olay sen açana kadar **kapalıdır**. Denemek için **T**'ye bas.
+
+| Olay | Ne olur |
+| --- | --- |
+| Sunucu kapanırken | Oyunculara mesajın ve bir Minecraft sesi gider, ayarladığın bekleme (varsayılan 5 sn) bitince sunucu kapanır. F10'da ve `durdur` / `yeniden` komutlarında çalışır. Yer tutucular: `{sn}` saniye, `{sunucu}` sunucu, `{oyuncular}` oyuncu sayısı |
+| Sunucu açılınca | Bu bilgisayarda Windows sesi çalar ve bildirim çıkar |
+| Oyuncu girince | Oyuncuya karşılama mesajı ve sesi gider (`{oyuncu}` adıdır) |
+| Oyuncu çıkınca | Kalan oyunculara mesaj gider |
+| Sunucu çökünce | Bu bilgisayarda Windows sesi çalar ve bildirim çıkar |
+
+Minecraft sesi herhangi bir ses kimliği olabilir (`minecraft:block.note_block.bell`, `minecraft:entity.player.levelup`…); her oyuncunun kendi yerinde çalar.
+Oyuncu adları ve ses kimlikleri sunucuya gitmeden denetlenir; tuhaf bir ad komut ekleyemez.
+
 ## Güncelleme
 
 **1.3.0'dan itibaren SyHost kendini günceller.** Açılışta ve 6 saatte bir GitHub'dan son sürüme bakar. **Ayarlar → Güncelleme**'den ne
@@ -524,7 +545,7 @@ Bize inanmak zorunda değilsin. Aşağıdakilerin hepsi kontrol edilebilir:
 - **Exe açıkta derlenir.** Releases sayfasındaki dosyaları özel bir bilgisayar değil, GitHub Actions
   ([`release.yml`](../.github/workflows/release.yml)) etiketli commit'ten derler. Testler geçmezse sürüm yayınlanmaz.
 - **Karmayı karşılaştır.** Sürüm notlarının sonunda her exe'nin SHA-256'sı yazar. PowerShell'de
-  `Get-FileHash .\SyHost-1.3.0.exe` aynı değeri vermeli.
+  `Get-FileHash .\SyHost-1.3.5.exe` aynı değeri vermeli.
 - **Kendin tara.** Exe'yi [VirusTotal](https://www.virustotal.com/)'a yükle ya da SHA-256'sını
   [VirusTotal aramasına](https://www.virustotal.com/gui/home/search) yapıştır; onlarca tarayıcının ne dediğini görürsün. İmzasız ve tanınmayan her
   programı bir iki tarayıcı işaretleyebilir; öyle olursa aşağıya bak.
@@ -544,7 +565,7 @@ SyHost henüz dijital olarak imzalı değil; bu yüzden SmartScreen ilk açılı
 görmediği bir dosyaya karşı fazladan temkinli olabilir. Seninki SyHost'u işaretlerse:
 
 1. Dosyanın gerçek olduğunu denetle: SHA-256 değeri sürüm notlarının sonundakiyle aynı olmalı
-   (PowerShell'de: `Get-FileHash .\SyHost-1.3.0.exe`).
+   (PowerShell'de: `Get-FileHash .\SyHost-1.3.5.exe`).
 2. Üreticisine yanlış tespit olarak bildir. Microsoft Defender için:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission) ("yanlış algılandı").
 3. Başkaları da bilsin diye GitHub'da bir issue aç.
@@ -582,7 +603,7 @@ NeoForge, Forge ve Fabric için Modrinth `.mrpack` paketleri. Paketin istediği 
 yoksa indirilir.
 
 **Hangi sürümü indirmeliyim?**
-SyHost Modern'i, yani `SyHost-1.3.0.exe`'yi. SyHost Legacy (Terminal), PowerShell betiklerini okumayı sevenler için aynı uygulamadır.
+SyHost Modern'i, yani `SyHost-1.3.5.exe`'yi. SyHost Legacy (Terminal), PowerShell betiklerini okumayı sevenler için aynı uygulamadır.
 
 **Mac ya da Linux?**
 Yalnızca Windows 10 ve 11.

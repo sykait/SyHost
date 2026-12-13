@@ -47,6 +47,7 @@ Modrinth の Modpack（`.mrpack`）を選ぶだけで、必要な Java、MOD ロ
   ミニモードでもコマンドを入力できます (候補が3つ表示)。警告とエラーは切れずに表示され、上のバーに件数 (`▲2 ◆1`) が出ます。
 - **コンソールのフィルター:** 全般 · 警告 · エラー (Ctrl+1/2/3、F8)。既知の問題は分かりやすい文と「対処」付きで表示され、
   **Ctrl+E** で最新の警告・エラーの詳細を開けます。
+- **自分好みに** (SyHost Modern、1.3.5 以降): ショートカットキーの変更、6 色のアクセントカラー、サーバーイベントのメッセージと音。
 - **自動更新** (SyHost Modern、1.3.0 以降): 設定で自動・確認・オフ。すべてのダウンロードは SHA-256 で検証されます。
 - **プラグイン** (E): フィルター付きの公式とコミュニティの一覧。最初の公式プラグインは RAM クリーナーの [FRS](https://github.com/veyselpavyoncuoglu/FRS) です。
 - **MCP サーバー** (M): Claude Code などの AI ツールが、あなたと同じように SyHost を見て操作できます。既定ではオフ、このパソコンのみ。
@@ -90,8 +91,8 @@ Modrinth の Modpack（`.mrpack`）を選ぶだけで、必要な Java、MOD ロ
 
 | 版 | ファイル | 対象 |
 | --- | --- | --- |
-| **SyHost Modern (C#)** | **`SyHost-1.3.0.exe`** | **すべての方へ（おすすめ）。** C# で書かれた新しい版です。 |
-| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.0.exe` | 同じアプリの以前からある PowerShell 版（Windows に標準で入っている PowerShell で動きます）。スクリプトを読んでみたい方向けです。 |
+| **SyHost Modern (C#)** | **`SyHost-1.3.5.exe`** | **すべての方へ（おすすめ）。** C# で書かれた新しい版です。 |
+| SyHost Legacy (Terminal) | `SyHost-Legacy-1.3.5.exe` | 同じアプリの以前からある PowerShell 版（Windows に標準で入っている PowerShell で動きます）。スクリプトを読んでみたい方向けです。 |
 
 SyHost Modern と SyHost Legacy は見た目も動きも同じで、違うのは画面のバージョン行に `C#` か `Terminal` と出ることだけです。
 同じフォルダーで同じファイルを使うので、あとから乗り換えることもできます。どちらもファイルはひとつだけで、
@@ -275,7 +276,9 @@ SyHost 1.0 でインストールしたサーバーにはまだパック情報が
 
 ### コマンド
 
-サーバー画面で入力して Enter。Minecraft と同じように、入力中は行の上に候補が出ます。**Tab** で補完（もう一度押すと次の候補）、
+サーバー画面で入力して Enter。**`/` なし** の行は SyHost のコマンド (`stop`、`backup`、`day` など)、**先頭が `/`** の行は Minecraft のコマンドで、そのままサーバーに送られます
+(`/give @s diamond`、`/say こんにちは`)。行の上の候補も同じ規則です: `/` を打つと Minecraft のコマンド、文字を打つと SyHost のコマンドが出ます。
+Minecraft と同じように、入力中は行の上に候補が出ます。**Tab** で補完（もう一度押すと次の候補）、
 **↑ ↓** で候補を選択。`commands` ですべてのコマンドを説明付きで表示、`help <コマンド>` で 1 つのコマンドを説明します。
 
 | コマンド | 動作 |
@@ -310,7 +313,7 @@ SyHost 1.0 でインストールしたサーバーにはまだパック情報が
 | `keepinv on` · `keepinv off` | 死んでもアイテムを失わない (keepInventory) |
 | `tps` | サーバーの速度（NeoForge と Forge） |
 
-それ以外の入力はそのまま Minecraft に送られます: `op 名前`、`kick 名前`、`say こんにちは`、`time set day`…
+Minecraft のコマンドには先頭の `/` が必要です: `/kick 名前`、`/say こんにちは`、`/time set day`… `/` が無いと SyHost は不明なコマンドと表示し、サーバーには何も送りません。
 トルコ語のコマンド名（`baslat`、`durdur`、`yedek`…）もどの言語でも使えます。
 
 **パフォーマンスパック**（F3）は、サーバーに割り当てる RAM、CPU コア数、優先度を決めます。自分で重いゲームを
@@ -413,10 +416,28 @@ playit がなくても、自分の PC からは `localhost` で参加でき、�
 | 自動バックアップ · 保存するバックアップ数 | 何時間ごとか（0 でオフ）と、いくつ残すか |
 | クラッシュ時に再起動 | オン / オフ |
 | アップデート | 自動 (既定)・確認・オフ。自動は新しい SyHost をバックグラウンドでダウンロードし、次回起動時にインストールします |
+| アクセントカラー | 画面のメインカラー: レッド (既定)・オレンジ・グリーン・ティール・ブルー・パープル。グレーと白は変わりません |
+| キー | ファンクションキー (F1、F2、F7 など) を変更: 行で Enter を押してから新しいキー (F1-F12、Ctrl+文字、Alt+文字) を押します。Del で初期設定に戻ります |
+| サーバーイベント | サーバーの停止・起動・プレイヤーの参加と退出・クラッシュ時のメッセージと音。初期設定はすべてオフ |
 | フォルダーを開く | SyHost フォルダーをエクスプローラーで開く |
 | SyHost をアンインストール | [アンインストール](#uninstall) を参照 |
 
 <a id="update"></a>
+### サーバーイベント
+
+設定 → **サーバーイベント**。どのイベントも、オンにするまで **オフ** です。**T** で試せます。
+
+| イベント | 動作 |
+| --- | --- |
+| サーバー停止時 | プレイヤーにメッセージと Minecraft の音を送り、設定した待機 (既定 5 秒) のあとにサーバーを停止します。F10 と `stop` / `restart` コマンドで動きます。プレースホルダー: `{sn}` 秒、`{sunucu}` サーバー、`{oyuncular}` 人数 |
+| サーバー起動時 | このPCで Windows の音を鳴らし、通知を表示します |
+| プレイヤー参加時 | 参加したプレイヤーに歓迎メッセージと音を送ります (`{oyuncu}` は名前) |
+| プレイヤー退出時 | 残っているプレイヤーにメッセージを送ります |
+| サーバークラッシュ時 | このPCで Windows の音を鳴らし、通知を表示します |
+
+Minecraft の音は任意の音 ID にできます (`minecraft:block.note_block.bell`、`minecraft:entity.player.levelup` など)。各プレイヤーの位置で鳴ります。
+プレイヤー名と音 ID はサーバーに送る前に検査されるため、変な名前でコマンドを追加することはできません。
+
 ## アップデート
 
 **1.3.0 以降、SyHost は自分で更新します。** 起動時と 6 時間ごとに GitHub で最新リリースを確認します。**設定 → アップデート** で動作を選べます。
@@ -528,7 +549,7 @@ SyHost はごく普通のプログラムで、そのとおりに振る舞うよ�
 - **exe は公開の場で作られます。** Releases ページのファイルは、個人のパソコンではなく GitHub Actions
   ([`release.yml`](../.github/workflows/release.yml)) がタグ付きコミットからビルドします。テストが通らなければ公開されません。
 - **チェックサムを比較します。** リリースノートの末尾に各 exe の SHA-256 があります。PowerShell で
-  `Get-FileHash .\SyHost-1.3.0.exe` が同じ値を出すはずです。
+  `Get-FileHash .\SyHost-1.3.5.exe` が同じ値を出すはずです。
 - **自分でスキャンします。** exe を [VirusTotal](https://www.virustotal.com/) にアップロードするか、SHA-256 を
   [VirusTotal の検索](https://www.virustotal.com/gui/home/search)に貼り付けると、多数のエンジンの判定が見られます。署名がなく知られていないプログラムは、
   一部のエンジンが警告することがあります。その場合は下をご覧ください。
@@ -547,7 +568,7 @@ SyHost にはまだコード署名がないため、初回は SmartScreen が警
 ファイルとして慎重に扱うこともあります。SyHost が検出された場合は:
 
 1. 本物のファイルか確認してください。SHA-256 がリリースノートの最後の値と一致する必要があります
-   （PowerShell で `Get-FileHash .\SyHost-1.3.0.exe`）。
+   （PowerShell で `Get-FileHash .\SyHost-1.3.5.exe`）。
 2. 誤検出としてメーカーに報告してください。Microsoft Defender の場合:
    [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission)（「誤って検出された」）。
 3. ほかの人にも分かるよう、GitHub に issue を立ててください。
@@ -585,7 +606,7 @@ NeoForge・Forge・Fabric 用の Modrinth `.mrpack` パックです。パック�
 ダウンロードします。
 
 **どちらの版をダウンロードすればいい？**
-SyHost Modern の `SyHost-1.3.0.exe` です。SyHost Legacy (Terminal) は PowerShell スクリプトを読んでみたい方のための、同じアプリです。
+SyHost Modern の `SyHost-1.3.5.exe` です。SyHost Legacy (Terminal) は PowerShell スクリプトを読んでみたい方のための、同じアプリです。
 
 **Mac / Linux は？**
 Windows 10 / 11 専用です。

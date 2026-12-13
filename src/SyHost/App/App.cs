@@ -280,10 +280,11 @@ sealed partial class App
                     {
                         AddLog("error", Lang.L("Sunucu beklenmedik şekilde kapandı (kod {0}).", code));
                         Tray.Balloon(Lang.L("{0} kapandı", Cur?.ad), Lang.L("Beklenmedik bir kapanma oldu."));
+                        EvLocal("cokme");
                         CrashTimes.Add(now);
                         while (CrashTimes.Count > 0 && (now - CrashTimes[0]).TotalMinutes > 10) CrashTimes.RemoveAt(0);
                         if (CrashTimes.Count >= 3)
-                            AddLog("error", Lang.L("Sunucu son 10 dakikada {0} kez çöktü, otomatik yeniden başlatma durduruldu. F5 ile ayrıntılara bakabilirsin.", CrashTimes.Count));
+                            AddLog("error", KF(Lang.L("Sunucu son 10 dakikada {0} kez çöktü, otomatik yeniden başlatma durduruldu. F5 ile ayrıntılara bakabilirsin.", CrashTimes.Count)));
                         else if (Cfg.cokerseYenidenBaslat && Mode != "closing" && (Screen == "server" || Screen == "profile"))
                         {
                             AutoRestartAt = now.AddSeconds(10);
@@ -296,7 +297,12 @@ sealed partial class App
                 if (AutoRestartAt != null && now >= AutoRestartAt) { AutoRestartAt = null; if ((Screen == "server" || Screen == "profile") && Mode != "closing") StartServer(); }
 
                 // Kapatma adımları
-                if (ShutdownStopAt != null && now >= ShutdownStopAt) { ShutdownStopAt = null; StopServer("close"); }
+                if (ShutdownStopAt != null && now >= ShutdownStopAt)
+                {
+                    ShutdownStopAt = null;
+                    string th = StopThenSet ? StopThen : "close"; StopThenSet = false;   // olay bekleyişinden sonra asıl kapatma
+                    StopServer(th);
+                }
                 if (Mode == "closing" && StopSentAt != null && S != null && S.Running && (now - StopSentAt.Value).TotalSeconds > 60)
                 {
                     AddLog("warn", Lang.L("Sunucu 60 sn içinde kapanmadı, zorla kapatılıyor.")); StopRequested = true; try { S.P.Kill(); } catch { }
@@ -368,7 +374,8 @@ sealed partial class App
                 int interval = anim ? 60 : 40;
                 if (vis && (Dirty || anim) && (now - LastRender).TotalMilliseconds >= interval) { Render(); Dirty = false; LastRender = now; }
 
-                Thread.Sleep(20);
+                // Pencere gizliyken (sunucu arka planda çalışırken) çizim ve klavye yok: döngü daha seyrek uyanır (CPU ve pil)
+                Thread.Sleep(vis ? 20 : 50);
             }
         }
         catch (Exception ex)
@@ -415,6 +422,53 @@ sealed partial class App
         foreach (string line in frame) sb.Append(line).Append('\n');
         sb.Append("#cursor ").Append(showCursor ? "on " : "off ").Append(cursorCol).Append('\n');
         File.WriteAllText(outPath, sb.ToString(), Json.Utf8NoBom);
+        // Sahte sunucuya giden komutlar (olay testleri): çıktı dosyasının yanına .sent
+        if (app.S != null && app.S.Sent.Count > 0) File.WriteAllLines(outPath + ".sent", app.S.Sent, Json.Utf8NoBom);
+        return 0;
+    }
+
+    /// <summary>SyHost.exe --selftest bench senaryo.json klasör N: aynı kareyi N kez kurar, kare başına ms yazar (başlangıçta ilk 20 kare ısınma).</summary>
+    public static int RunFrameBench(string scenarioPath, string root, int n)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(scenarioPath, Encoding.UTF8), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        var sc = doc.RootElement;
+        var app = new App(root, testMode: true);
+        app.LoadConfig(); app.LoadServers(); app.InitTables();
+        int w = sc.GetProperty("w").GetInt32(), h = sc.GetProperty("h").GetInt32();
+        app.ApplyScenario(sc);
+        for (int i = 0; i < 20; i++) app.BuildFrame(w, h, out _, out _);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < n; i++) app.BuildFrame(w, h, out _, out _);
+        sw.Stop();
+        long alloc = GC.GetAllocatedBytesForCurrentThread() - before;
+        Console.WriteLine("bench|" + Path.GetFileNameWithoutExtension(scenarioPath) + "|" + (sw.Elapsed.TotalMilliseconds / n).ToString("0.000", Ps.Inv) + " ms|" + (alloc / n / 1024) + " KB/kare");
+        return 0;
+    }
+
+    /// <summary>SyHost.exe --selftest benchlog senaryo.json klasör N: sunucu çıktısı satırı işleme hızı (satır başına µs).</summary>
+    public static int RunLogBench(string scenarioPath, string root, int n)
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllText(scenarioPath, Encoding.UTF8), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        var app = new App(root, testMode: true);
+        app.LoadConfig(); app.LoadServers(); app.InitTables();
+        app.ApplyScenario(doc.RootElement);
+        string[] lines =
+        {
+            "[14:31:00] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Preparing spawn area: 42%",
+            "[14:31:00] [Server thread/WARN] [net.minecraft.server.MinecraftServer/]: Can't keep up! Is the server overloaded? Running 2461ms or 49 ticks behind",
+            "[14:31:00] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: <Steve> merhaba herkese nasılsınız bugün",
+            "[14:31:00] [Server thread/ERROR] [net.minecraft.server.MinecraftServer/]: Encountered an unknown problem while saving chunk data for region r.2.4",
+            "\tat net.minecraft.server.level.ServerChunkCache.save(ServerChunkCache.java:84)",
+            "[14:31:00] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Alex joined the game",
+            "[14:31:00] [Server thread/INFO] [net.minecraft.server.dedicated.DedicatedServer/]: Alex left the game",
+        };
+        for (int i = 0; i < 2000; i++) app.AddServerLine(lines[i % lines.Length]);
+        app.Log.Clear(); app.Players.Clear();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < n; i++) { app.AddServerLine(lines[i % lines.Length]); if (app.Log.Count > 3000) app.Log.Clear(); }
+        sw.Stop();
+        Console.WriteLine("benchlog|" + (sw.Elapsed.TotalMilliseconds * 1000.0 / n).ToString("0.00", Ps.Inv) + " µs/satır|" + (n / sw.Elapsed.TotalSeconds).ToString("0", Ps.Inv) + " satır/sn");
         return 0;
     }
 

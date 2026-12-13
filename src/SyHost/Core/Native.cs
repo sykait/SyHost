@@ -357,8 +357,12 @@ sealed class ServerProcess
         try { JobGuard.Add(P); } catch { }
     }
 
+    /// <summary>Test modunda (FakeRunning) sunucuya gönderilen satırlar.</summary>
+    public readonly List<string> Sent = new();
+
     public void Send(string line)
     {
+        if (FakeRunning.HasValue) { if (FakeRunning.Value) Sent.Add(line); return; }
         if (!Running || input == null) return;
         try { input.WriteLine(line); } catch { }
     }

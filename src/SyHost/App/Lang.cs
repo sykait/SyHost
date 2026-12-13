@@ -32,6 +32,7 @@ static partial class Lang
         AddUninstall();
         AddPortable();
         AddExtra();
+        AddCustom();
     }
 
     // Bölümlerin kendi metinleri (her biri kendi dosyasında; aynı anahtar iki kez eklenmez)
@@ -42,6 +43,7 @@ static partial class Lang
     static partial void AddUninstall();  // kaldır
     static partial void AddPortable();   // taşınabilir klasör, eski verinin taşınması
     static partial void AddExtra();      // diğerleri
+    static partial void AddCustom();     // 1.3.5: tuşlar, sunucu olayları, vurgu rengi
 
     static void Tx(string tr, string en, string ja) => Table[tr] = (en, ja);
 
